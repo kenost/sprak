@@ -1,0 +1,112 @@
+package com.kenpat.sprak
+
+import android.Manifest
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.kenpat.sprak.data.audio.AzureSpeechAudioCaptureController
+import com.kenpat.sprak.data.config.SettingsBackedAzureConfigRepository
+import com.kenpat.sprak.data.service.AndroidAudioPlaybackController
+import com.kenpat.sprak.data.service.AzureRestConversationService
+import com.kenpat.sprak.data.storage.DataStoreSettingsPersistence
+import com.kenpat.sprak.data.storage.room.RoomConversationHistoryRepository
+import com.kenpat.sprak.data.storage.room.SprakDatabase
+import com.kenpat.sprak.domain.ProcessConversationTurnUseCase
+import com.kenpat.sprak.ui.screens.ConversationScreen
+import com.kenpat.sprak.ui.screens.ConversationViewModel
+import com.kenpat.sprak.ui.screens.settings.SettingsScreen
+import com.kenpat.sprak.ui.screens.settings.SettingsViewModel
+import com.kenpat.sprak.ui.theme.SprakTheme
+
+class MainActivity : ComponentActivity() {
+    private val database by lazy { SprakDatabase.getInstance(applicationContext) }
+    private val settingsPersistence by lazy { DataStoreSettingsPersistence.fromContext(applicationContext) }
+    private val conversationHistoryRepository by lazy {
+        RoomConversationHistoryRepository(database.transcriptSegmentDao())
+    }
+    private val azureConfigRepository by lazy { SettingsBackedAzureConfigRepository(settingsPersistence) }
+    private val audioCaptureController by lazy { AzureSpeechAudioCaptureController(azureConfigRepository) }
+    private val audioPlaybackController by lazy { AndroidAudioPlaybackController(applicationContext) }
+
+    private val viewModel by lazy {
+        ConversationViewModel(
+            processTurnUseCase = ProcessConversationTurnUseCase(
+                service = AzureRestConversationService(azureConfigRepository),
+                audioPlaybackController = audioPlaybackController
+            ),
+            audioCaptureController = audioCaptureController,
+            historyRepository = conversationHistoryRepository,
+            settingsPersistence = settingsPersistence
+        )
+    }
+    private val settingsViewModel by lazy {
+        SettingsViewModel(persistence = settingsPersistence)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            val state by viewModel.uiState.collectAsState()
+            val settingsState by settingsViewModel.uiState.collectAsState()
+            var showSettings by remember { mutableStateOf(false) }
+            val microphonePermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                viewModel.syncMicrophonePermission(granted)
+                settingsViewModel.setMicrophonePermission(granted)
+            }
+
+            LaunchedEffect(settingsState.microphonePermissionGranted) {
+                viewModel.syncMicrophonePermission(settingsState.microphonePermissionGranted)
+            }
+
+            LaunchedEffect(settingsState.isAzureConfigured) {
+                viewModel.syncAzureConfigReady(settingsState.isAzureConfigured)
+            }
+
+            SprakTheme {
+                if (showSettings) {
+                    SettingsScreen(
+                        state = settingsState,
+                        onPermissionResult = { granted ->
+                            viewModel.syncMicrophonePermission(granted)
+                            settingsViewModel.setMicrophonePermission(granted)
+                        },
+                        onAzureConfigSaved = settingsViewModel::updateAzureConfig,
+                        onBack = { showSettings = false }
+                    )
+                } else {
+                    ConversationScreen(
+                        state = state,
+                        onToggleListening = viewModel::onToggleListening,
+                        onSpeakerSelected = viewModel::onSpeakerSelected,
+                        onOutputModeChanged = viewModel::onOutputModeChanged,
+                        onSourceLanguageChanged = viewModel::onSourceLanguageChanged,
+                        onTargetLanguageChanged = viewModel::onTargetLanguageChanged,
+                        onPushToTalkStart = viewModel::onPushToTalkStart,
+                        onPushToTalkStop = viewModel::onPushToTalkStop,
+                        onOpenSettings = { showSettings = true },
+                        onRequestMicrophonePermission = {
+                            microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        },
+                        onOpenCreateSpeaker = viewModel::openCreateSpeaker,
+                        onOpenEditSpeaker = viewModel::openEditSpeaker,
+                        onUpdateSpeakerDraft = viewModel::updateSpeakerDraft,
+                        onDismissSpeakerEditor = viewModel::dismissSpeakerEditor,
+                        onSaveSpeakerDraft = viewModel::saveSpeakerDraft,
+                        onSimulateTranscriptPartial = viewModel::simulateTranscriptPartial,
+                        onSubmitDemoTurn = viewModel::submitDemoTurn
+                    )
+                }
+            }
+        }
+    }
+}

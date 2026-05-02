@@ -1,0 +1,11 @@
+.gradle/
+local.properties
+.idea/
+*.iml
+/build/
+app/build/
+.cxx/
+.DS_Store
+captures/
+gradle-8.9/
+gradle-8.9-bin.zip

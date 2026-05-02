@@ -1,0 +1,126 @@
+package com.kenpat.sprak.ui.screens.settings
+
+import android.Manifest
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.google.accompanist.permissions.ExperimentalPermissionsApi
+import com.google.accompanist.permissions.isGranted
+import com.google.accompanist.permissions.rememberPermissionState
+import com.kenpat.sprak.data.config.AzureConfig
+
+@OptIn(ExperimentalPermissionsApi::class)
+@Composable
+fun SettingsScreen(
+    state: SettingsUiState,
+    onPermissionResult: (Boolean) -> Unit,
+    onAzureConfigSaved: (AzureConfig) -> Unit,
+    onBack: () -> Unit
+) {
+    val microphonePermission = rememberPermissionState(Manifest.permission.RECORD_AUDIO)
+    var speechKey by remember(state.azureConfig.speechKey) { mutableStateOf(state.azureConfig.speechKey) }
+    var speechRegion by remember(state.azureConfig.speechRegion) { mutableStateOf(state.azureConfig.speechRegion) }
+    var translatorKey by remember(state.azureConfig.translatorKey) { mutableStateOf(state.azureConfig.translatorKey) }
+    var translatorRegion by remember(state.azureConfig.translatorRegion) { mutableStateOf(state.azureConfig.translatorRegion) }
+
+    LaunchedEffect(microphonePermission.status.isGranted) {
+        onPermissionResult(microphonePermission.status.isGranted)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text("Settings", style = MaterialTheme.typography.headlineMedium)
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Azure configuration", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (state.isAzureConfigured) "Azure is configured"
+                    else "Azure is not configured yet"
+                )
+                OutlinedTextField(
+                    value = speechKey,
+                    onValueChange = { speechKey = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Speech key") },
+                    visualTransformation = PasswordVisualTransformation()
+                )
+                OutlinedTextField(
+                    value = speechRegion,
+                    onValueChange = { speechRegion = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Speech region") }
+                )
+                OutlinedTextField(
+                    value = translatorKey,
+                    onValueChange = { translatorKey = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Translator key") },
+                    visualTransformation = PasswordVisualTransformation()
+                )
+                OutlinedTextField(
+                    value = translatorRegion,
+                    onValueChange = { translatorRegion = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Translator region") }
+                )
+                Button(
+                    onClick = {
+                        onAzureConfigSaved(
+                            AzureConfig(
+                                speechKey = speechKey.trim(),
+                                speechRegion = speechRegion.trim(),
+                                translatorKey = translatorKey.trim(),
+                                translatorRegion = translatorRegion.trim()
+                            )
+                        )
+                    }
+                ) {
+                    Text("Save Azure config")
+                }
+                if (state.saveStatusMessage.isNotBlank()) {
+                    Text(state.saveStatusMessage, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Permissions", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (state.microphonePermissionGranted) "Microphone permission granted"
+                    else "Microphone permission required"
+                )
+                if (!state.microphonePermissionGranted) {
+                    Button(onClick = { microphonePermission.launchPermissionRequest() }) {
+                        Text("Grant microphone permission")
+                    }
+                }
+            }
+        }
+
+        Button(onClick = onBack) {
+            Text("Back")
+        }
+    }
+}

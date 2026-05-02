@@ -1,0 +1,82 @@
+package com.kenpat.sprak.ui
+
+import com.kenpat.sprak.data.model.OutputMode
+import com.kenpat.sprak.data.model.SpeakerPresets
+import com.kenpat.sprak.data.model.TranscriptStatus
+import com.kenpat.sprak.ui.screens.ConversationViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ConversationViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setup() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun speakerSelection_updatesState() {
+        val vm = ConversationViewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onSpeakerSelected(SpeakerPresets.thaiB)
+        assertEquals(SpeakerPresets.thaiB, vm.uiState.value.activeSpeaker)
+    }
+
+    @Test
+    fun listeningToggle_requiresPermissionUntilGranted() {
+        val vm = ConversationViewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onToggleListening()
+        assertFalse(vm.uiState.value.isListening)
+
+        vm.syncMicrophonePermission(true)
+        vm.onToggleListening()
+        assertTrue(vm.uiState.value.isListening)
+    }
+
+    @Test
+    fun outputMode_updatesState() {
+        val vm = ConversationViewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onOutputModeChanged(OutputMode.TEXT_AND_SPEECH)
+        assertEquals(OutputMode.TEXT_AND_SPEECH, vm.uiState.value.outputMode)
+    }
+
+    @Test
+    fun createSpeaker_addsCustomSpeaker() {
+        val vm = ConversationViewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.openCreateSpeaker()
+        vm.updateSpeakerDraft("Market vendor")
+        vm.saveSpeakerDraft()
+
+        assertTrue(vm.uiState.value.availableSpeakers.any { it.label == "Market vendor" })
+        assertEquals("Market vendor", vm.uiState.value.activeSpeaker.label)
+    }
+
+    @Test
+    fun partialTranscript_updatesLiveTranscript() {
+        val vm = ConversationViewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.simulateTranscriptPartial("Sawat")
+
+        assertEquals("Sawat", vm.uiState.value.liveTranscript?.sourceText)
+        assertEquals(TranscriptStatus.PARTIAL, vm.uiState.value.liveTranscript?.status)
+    }
+}

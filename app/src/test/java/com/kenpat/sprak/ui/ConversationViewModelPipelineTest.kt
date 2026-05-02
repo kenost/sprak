@@ -1,0 +1,205 @@
+package com.kenpat.sprak.ui
+
+import com.kenpat.sprak.data.audio.AudioCaptureController
+import com.kenpat.sprak.data.audio.AudioCaptureEvent
+import com.kenpat.sprak.data.audio.AudioCaptureRequest
+import com.kenpat.sprak.data.config.AzureConfig
+import com.kenpat.sprak.data.model.AppLanguage
+import com.kenpat.sprak.data.model.SessionMode
+import com.kenpat.sprak.data.model.OutputMode
+import com.kenpat.sprak.data.model.SpeakerPresets
+import com.kenpat.sprak.data.model.SpeakerRole
+import com.kenpat.sprak.data.model.SpeakerTag
+import com.kenpat.sprak.data.storage.InMemoryConversationHistoryRepository
+import com.kenpat.sprak.data.storage.InMemorySettingsPersistence
+import com.kenpat.sprak.data.storage.PersistedSettings
+import com.kenpat.sprak.ui.screens.ConversationViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ConversationViewModelPipelineTest {
+    private val dispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setup() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun submitDemoTurn_appendsTranslatedSegment() = runTest {
+        val historyRepository = InMemoryConversationHistoryRepository()
+        val vm = ConversationViewModel(historyRepository = historyRepository)
+        advanceUntilIdle()
+
+        vm.simulateTranscriptPartial("Hello")
+        vm.submitDemoTurn("Hello")
+        advanceUntilIdle()
+
+        assertEquals(1, vm.uiState.value.segments.size)
+        assertEquals("[stub:english] Hello", vm.uiState.value.segments.first().translatedText)
+        assertNull(vm.uiState.value.liveTranscript)
+        assertEquals(1, historyRepository.loadHistory().size)
+    }
+
+    @Test
+    fun pushToTalk_finalizesIntoReverseLanguageDirection() = runTest {
+        val vm = ConversationViewModel(
+            settingsPersistence = InMemorySettingsPersistence(
+                PersistedSettings(preferredOutputMode = OutputMode.TEXT_ONLY)
+            )
+        )
+        advanceUntilIdle()
+
+        vm.syncMicrophonePermission(true)
+        vm.onPushToTalkStart()
+        vm.simulateTranscriptPartial("Hello")
+        vm.onPushToTalkStop()
+        vm.submitDemoTurn("Hello")
+        advanceUntilIdle()
+
+        assertEquals(SpeakerPresets.me, vm.uiState.value.segments.first().speaker)
+        assertEquals("[stub:thai] Hello", vm.uiState.value.segments.first().translatedText)
+    }
+
+    @Test
+    fun audioCaptureFinalTranscript_processesTurn() = runTest {
+        val audioCapture = ScriptedAudioCaptureController("สวัสดี")
+        val vm = ConversationViewModel(
+            audioCaptureController = audioCapture,
+            settingsPersistence = InMemorySettingsPersistence(readySettings())
+        )
+        advanceUntilIdle()
+
+        vm.syncMicrophonePermission(true)
+        vm.onToggleListening()
+        advanceUntilIdle()
+
+        assertEquals(1, vm.uiState.value.segments.size)
+        assertEquals(SessionMode.LISTEN, audioCapture.lastStartedMode)
+        assertEquals("[stub:english] สวัสดี", vm.uiState.value.segments.first().translatedText)
+    }
+
+    @Test
+    fun revokingMicrophonePermission_stopsActiveCaptureModes() = runTest {
+        val audioCapture = RecordingAudioCaptureController()
+        val vm = ConversationViewModel(
+            audioCaptureController = audioCapture,
+            settingsPersistence = InMemorySettingsPersistence(readySettings())
+        )
+        advanceUntilIdle()
+
+        vm.syncMicrophonePermission(true)
+        vm.onToggleListening()
+        vm.syncMicrophonePermission(false)
+        advanceUntilIdle()
+
+        assertEquals(listOf(SessionMode.LISTEN, SessionMode.SPEAK), audioCapture.stoppedModes)
+        assertEquals(false, vm.uiState.value.isListening)
+        assertEquals(false, vm.uiState.value.isSpeaking)
+    }
+
+    @Test
+    fun listening_requiresAzureConfigReady() = runTest {
+        val audioCapture = RecordingAudioCaptureController()
+        val vm = ConversationViewModel(audioCaptureController = audioCapture)
+        advanceUntilIdle()
+
+        vm.syncMicrophonePermission(true)
+        vm.onToggleListening()
+
+        assertEquals(false, vm.uiState.value.isListening)
+        assertEquals("Azure configuration required", vm.uiState.value.statusMessage)
+        assertEquals(null, audioCapture.lastStartedMode)
+    }
+
+    @Test
+    fun changingTargetLanguage_affectsListenTranslationDirection() = runTest {
+        val vm = ConversationViewModel()
+        advanceUntilIdle()
+
+        vm.onTargetLanguageChanged(AppLanguage.SWEDISH)
+        vm.submitDemoTurn("สวัสดี")
+        advanceUntilIdle()
+
+        assertEquals(AppLanguage.SWEDISH, vm.uiState.value.languagePair.target)
+        assertEquals("[stub:swedish] สวัสดี", vm.uiState.value.segments.first().translatedText)
+    }
+
+    @Test
+    fun persistedSpeakers_restoreAvailableAndActiveSpeaker() = runTest {
+        val customSpeaker = SpeakerTag("custom-1", "Reception", SpeakerRole.CUSTOM)
+        val vm = ConversationViewModel(
+            settingsPersistence = InMemorySettingsPersistence(
+                readySettings().copy(
+                    speakers = SpeakerPresets.defaultRemoteSpeakers + customSpeaker,
+                    activeSpeakerId = customSpeaker.id
+                )
+            )
+        )
+        advanceUntilIdle()
+
+        assertEquals(customSpeaker, vm.uiState.value.activeSpeaker)
+        assertEquals(customSpeaker, vm.uiState.value.availableSpeakers.last())
+    }
+
+    private class ScriptedAudioCaptureController(
+        private val finalText: String
+    ) : AudioCaptureController {
+        var lastStartedMode: SessionMode? = null
+
+        override fun startCapture(request: AudioCaptureRequest, onEvent: (AudioCaptureEvent) -> Unit) {
+            lastStartedMode = request.sessionMode
+            onEvent(AudioCaptureEvent.CaptureState(request.sessionMode, true))
+            onEvent(
+                AudioCaptureEvent.FinalTranscript(
+                    sessionMode = request.sessionMode,
+                    speaker = request.speaker,
+                    sourceLanguage = request.sourceLanguage,
+                    text = finalText
+                )
+            )
+        }
+
+        override fun stopCapture(sessionMode: SessionMode) = Unit
+    }
+
+    private class RecordingAudioCaptureController : AudioCaptureController {
+        val stoppedModes = mutableListOf<SessionMode>()
+        var lastStartedMode: SessionMode? = null
+
+        override fun startCapture(request: AudioCaptureRequest, onEvent: (AudioCaptureEvent) -> Unit) {
+            lastStartedMode = request.sessionMode
+            onEvent(AudioCaptureEvent.CaptureState(request.sessionMode, true))
+        }
+
+        override fun stopCapture(sessionMode: SessionMode) {
+            stoppedModes += sessionMode
+        }
+    }
+
+    private fun readySettings() = PersistedSettings(
+        azureConfig = AzureConfig(
+            speechKey = "speech",
+            speechRegion = "westeurope",
+            translatorKey = "translator",
+            translatorRegion = "global"
+        ),
+        microphonePermissionGranted = true
+    )
+}

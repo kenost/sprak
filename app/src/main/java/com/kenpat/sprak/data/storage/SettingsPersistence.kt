@@ -1,0 +1,144 @@
+package com.kenpat.sprak.data.storage
+
+import android.content.Context
+import android.content.SharedPreferences
+import com.kenpat.sprak.data.config.AzureConfig
+import com.kenpat.sprak.data.config.AzureConfigRepository
+import com.kenpat.sprak.data.config.BuildConfigAzureConfigRepository
+import com.kenpat.sprak.data.model.AppLanguage
+import com.kenpat.sprak.data.model.LanguagePair
+import com.kenpat.sprak.data.model.OutputMode
+import com.kenpat.sprak.data.model.SpeakerPresets
+import com.kenpat.sprak.data.model.SpeakerRole
+import com.kenpat.sprak.data.model.SpeakerTag
+import java.util.Base64
+
+data class PersistedSettings(
+    val azureConfig: AzureConfig = AzureConfig(),
+    val microphonePermissionGranted: Boolean = false,
+    val preferredOutputMode: OutputMode = OutputMode.TEXT_ONLY,
+    val languagePair: LanguagePair = LanguagePair(AppLanguage.THAI, AppLanguage.ENGLISH),
+    val speakers: List<SpeakerTag> = SpeakerPresets.defaultRemoteSpeakers,
+    val activeSpeakerId: String = SpeakerPresets.thaiA.id
+)
+
+interface SettingsPersistence {
+    fun load(): PersistedSettings
+    fun save(settings: PersistedSettings)
+}
+
+class InMemorySettingsPersistence(
+    initial: PersistedSettings = PersistedSettings()
+) : SettingsPersistence {
+    private var current: PersistedSettings = initial
+
+    override fun load(): PersistedSettings = current
+
+    override fun save(settings: PersistedSettings) {
+        current = settings
+    }
+}
+
+class AndroidSettingsPersistence(
+    context: Context,
+    private val defaultsRepository: AzureConfigRepository = BuildConfigAzureConfigRepository()
+) : SettingsPersistence {
+    private val sharedPreferences: SharedPreferences = context.getSharedPreferences(
+        PREFERENCES_NAME,
+        Context.MODE_PRIVATE
+    )
+
+    override fun load(): PersistedSettings {
+        val persistedConfig = AzureConfig(
+            speechKey = sharedPreferences.getString(KEY_SPEECH_KEY, "").orEmpty(),
+            speechRegion = sharedPreferences.getString(KEY_SPEECH_REGION, "").orEmpty(),
+            translatorKey = sharedPreferences.getString(KEY_TRANSLATOR_KEY, "").orEmpty(),
+            translatorRegion = sharedPreferences.getString(KEY_TRANSLATOR_REGION, "").orEmpty()
+        )
+
+        return PersistedSettings(
+            azureConfig = persistedConfig.withFallbacks(defaultsRepository.load()),
+            microphonePermissionGranted = sharedPreferences.getBoolean(KEY_MIC_PERMISSION, false),
+            preferredOutputMode = sharedPreferences.getString(KEY_PREFERRED_OUTPUT_MODE, OutputMode.TEXT_ONLY.name)
+                ?.let(OutputMode::valueOf)
+                ?: OutputMode.TEXT_ONLY,
+            languagePair = LanguagePair(
+                source = sharedPreferences.getString(KEY_SOURCE_LANGUAGE, AppLanguage.THAI.name)
+                    ?.let(AppLanguage::valueOf)
+                    ?: AppLanguage.THAI,
+                target = sharedPreferences.getString(KEY_TARGET_LANGUAGE, AppLanguage.ENGLISH.name)
+                    ?.let(AppLanguage::valueOf)
+                    ?: AppLanguage.ENGLISH
+            ),
+            speakers = SpeakerListCodec.decode(
+                sharedPreferences.getString(KEY_SPEAKERS, null)
+            ),
+            activeSpeakerId = sharedPreferences.getString(KEY_ACTIVE_SPEAKER_ID, SpeakerPresets.thaiA.id)
+                ?: SpeakerPresets.thaiA.id
+        )
+    }
+
+    override fun save(settings: PersistedSettings) {
+        sharedPreferences.edit()
+            .putString(KEY_SPEECH_KEY, settings.azureConfig.speechKey)
+            .putString(KEY_SPEECH_REGION, settings.azureConfig.speechRegion)
+            .putString(KEY_TRANSLATOR_KEY, settings.azureConfig.translatorKey)
+            .putString(KEY_TRANSLATOR_REGION, settings.azureConfig.translatorRegion)
+            .putBoolean(KEY_MIC_PERMISSION, settings.microphonePermissionGranted)
+            .putString(KEY_PREFERRED_OUTPUT_MODE, settings.preferredOutputMode.name)
+            .putString(KEY_SOURCE_LANGUAGE, settings.languagePair.source.name)
+            .putString(KEY_TARGET_LANGUAGE, settings.languagePair.target.name)
+            .putString(KEY_SPEAKERS, SpeakerListCodec.encode(settings.speakers))
+            .putString(KEY_ACTIVE_SPEAKER_ID, settings.activeSpeakerId)
+            .apply()
+    }
+
+    private companion object {
+        const val PREFERENCES_NAME = "sprak.settings"
+        const val KEY_SPEECH_KEY = "azure.speechKey"
+        const val KEY_SPEECH_REGION = "azure.speechRegion"
+        const val KEY_TRANSLATOR_KEY = "azure.translatorKey"
+        const val KEY_TRANSLATOR_REGION = "azure.translatorRegion"
+        const val KEY_MIC_PERMISSION = "permissions.microphone"
+        const val KEY_PREFERRED_OUTPUT_MODE = "conversation.outputMode"
+        const val KEY_SOURCE_LANGUAGE = "conversation.sourceLanguage"
+        const val KEY_TARGET_LANGUAGE = "conversation.targetLanguage"
+        const val KEY_SPEAKERS = "conversation.speakers"
+        const val KEY_ACTIVE_SPEAKER_ID = "conversation.activeSpeakerId"
+    }
+}
+
+object SpeakerListCodec {
+    fun encode(speakers: List<SpeakerTag>): String {
+        return speakers.joinToString("\n") { speaker ->
+            listOf(speaker.id, speaker.label, speaker.role.name).joinToString("\t") { field ->
+                Base64.getUrlEncoder().withoutPadding().encodeToString(field.toByteArray(Charsets.UTF_8))
+            }
+        }
+    }
+
+    fun decode(encoded: String?): List<SpeakerTag> {
+        if (encoded.isNullOrBlank()) return SpeakerPresets.defaultRemoteSpeakers
+
+        val speakers = encoded.lineSequence()
+            .filter { it.isNotBlank() }
+            .mapNotNull { line ->
+                val parts = line.split("\t")
+                if (parts.size != 3) return@mapNotNull null
+                runCatching {
+                    SpeakerTag(
+                        id = parts[0].decodeBase64Field(),
+                        label = parts[1].decodeBase64Field(),
+                        role = SpeakerRole.valueOf(parts[2].decodeBase64Field())
+                    )
+                }.getOrNull()
+            }
+            .toList()
+
+        return speakers.ifEmpty { SpeakerPresets.defaultRemoteSpeakers }
+    }
+
+    private fun String.decodeBase64Field(): String {
+        return String(Base64.getUrlDecoder().decode(this), Charsets.UTF_8)
+    }
+}

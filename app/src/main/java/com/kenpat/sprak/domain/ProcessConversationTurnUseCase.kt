@@ -1,0 +1,50 @@
+package com.kenpat.sprak.domain
+
+import com.kenpat.sprak.data.model.SpeakerTag
+import com.kenpat.sprak.data.model.TranscriptSegment
+import com.kenpat.sprak.data.model.TranscriptStatus
+import com.kenpat.sprak.data.service.AudioPlaybackController
+import com.kenpat.sprak.data.service.AzureConversationService
+import com.kenpat.sprak.data.service.NoOpAudioPlaybackController
+import com.kenpat.sprak.data.service.TranslationRequest
+import java.util.UUID
+
+class ProcessConversationTurnUseCase(
+    private val service: AzureConversationService,
+    private val audioPlaybackController: AudioPlaybackController = NoOpAudioPlaybackController()
+) {
+    suspend fun execute(
+        speaker: SpeakerTag,
+        sourceText: String,
+        sourceLanguage: com.kenpat.sprak.data.model.AppLanguage,
+        targetLanguage: com.kenpat.sprak.data.model.AppLanguage,
+        synthesizeAudio: Boolean
+    ): TranscriptSegment {
+        val translation = service.translateText(
+            TranslationRequest(
+                sourceLanguage = sourceLanguage,
+                targetLanguage = targetLanguage,
+                sourceText = sourceText
+            )
+        )
+
+        if (synthesizeAudio) {
+            val audioBytes = service.synthesizeSpeech(translation.translatedText, targetLanguage)
+            if (audioBytes.isNotEmpty()) {
+                audioPlaybackController.play(audioBytes)
+            }
+        }
+
+        return TranscriptSegment(
+            id = UUID.randomUUID().toString(),
+            speaker = speaker,
+            sourceLanguage = sourceLanguage,
+            targetLanguage = targetLanguage,
+            sourceText = sourceText,
+            translatedText = translation.translatedText,
+            status = TranscriptStatus.FINAL,
+            timestampMillis = System.currentTimeMillis(),
+            audioAvailable = synthesizeAudio
+        )
+    }
+}
