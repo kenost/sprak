@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.kenpat.sprak.data.model.AppLanguage
 import com.kenpat.sprak.data.model.ConversationUiState
 import com.kenpat.sprak.data.model.OutputMode
+import com.kenpat.sprak.data.model.SpeakerRole
 import com.kenpat.sprak.data.model.TranscriptSegment
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,6 +51,7 @@ fun ConversationScreen(
     onRequestMicrophonePermission: () -> Unit,
     onOpenCreateSpeaker: () -> Unit,
     onOpenEditSpeaker: () -> Unit,
+    onDeleteSpeaker: () -> Unit,
     onUpdateSpeakerDraft: (String) -> Unit,
     onDismissSpeakerEditor: () -> Unit,
     onSaveSpeakerDraft: () -> Unit,
@@ -137,6 +139,10 @@ fun ConversationScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = onOpenCreateSpeaker) { Text("Add speaker") }
                         TextButton(onClick = onOpenEditSpeaker) { Text("Edit selected") }
+                        TextButton(
+                            onClick = onDeleteSpeaker,
+                            enabled = state.activeSpeaker.role == SpeakerRole.CUSTOM
+                        ) { Text("Delete selected") }
                     }
                 }
             }

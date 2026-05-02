@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity() {
                         },
                         onOpenCreateSpeaker = viewModel::openCreateSpeaker,
                         onOpenEditSpeaker = viewModel::openEditSpeaker,
+                        onDeleteSpeaker = viewModel::deleteSelectedSpeaker,
                         onUpdateSpeakerDraft = viewModel::updateSpeakerDraft,
                         onDismissSpeakerEditor = viewModel::dismissSpeakerEditor,
                         onSaveSpeakerDraft = viewModel::saveSpeakerDraft,

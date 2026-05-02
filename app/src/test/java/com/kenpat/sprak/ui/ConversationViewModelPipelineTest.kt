@@ -158,6 +158,39 @@ class ConversationViewModelPipelineTest {
         assertEquals(customSpeaker, vm.uiState.value.availableSpeakers.last())
     }
 
+    @Test
+    fun deleteSelectedSpeaker_removesCustomSpeakerAndPersistsFallback() = runTest {
+        val customSpeaker = SpeakerTag("custom-1", "Reception", SpeakerRole.CUSTOM)
+        val settingsPersistence = InMemorySettingsPersistence(
+            readySettings().copy(
+                speakers = SpeakerPresets.defaultRemoteSpeakers + customSpeaker,
+                activeSpeakerId = customSpeaker.id
+            )
+        )
+        val vm = ConversationViewModel(settingsPersistence = settingsPersistence)
+        advanceUntilIdle()
+
+        vm.deleteSelectedSpeaker()
+        advanceUntilIdle()
+
+        assertEquals(SpeakerPresets.thaiA, vm.uiState.value.activeSpeaker)
+        assertEquals(false, vm.uiState.value.availableSpeakers.contains(customSpeaker))
+        assertEquals(SpeakerPresets.thaiA.id, settingsPersistence.load().activeSpeakerId)
+        assertEquals(false, settingsPersistence.load().speakers.contains(customSpeaker))
+    }
+
+    @Test
+    fun deleteSelectedSpeaker_keepsDefaultSpeakers() = runTest {
+        val vm = ConversationViewModel(settingsPersistence = InMemorySettingsPersistence(readySettings()))
+        advanceUntilIdle()
+
+        vm.deleteSelectedSpeaker()
+
+        assertEquals(SpeakerPresets.thaiA, vm.uiState.value.activeSpeaker)
+        assertEquals(SpeakerPresets.defaultRemoteSpeakers, vm.uiState.value.availableSpeakers)
+        assertEquals("Default speakers cannot be deleted", vm.uiState.value.statusMessage)
+    }
+
     private class ScriptedAudioCaptureController(
         private val finalText: String
     ) : AudioCaptureController {

@@ -13,6 +13,7 @@ import com.kenpat.sprak.data.model.OutputMode
 import com.kenpat.sprak.data.model.SessionMode
 import com.kenpat.sprak.data.model.SpeakerEditorMode
 import com.kenpat.sprak.data.model.SpeakerPresets
+import com.kenpat.sprak.data.model.SpeakerRole
 import com.kenpat.sprak.data.model.SpeakerTag
 import com.kenpat.sprak.data.model.TranscriptStatus
 import com.kenpat.sprak.data.service.AzureConversationServiceStub
@@ -143,6 +144,25 @@ class ConversationViewModel(
 
     fun openEditSpeaker() {
         _uiState.value = stateMachine.openEditSpeaker(_uiState.value, _uiState.value.activeSpeaker)
+    }
+
+    fun deleteSelectedSpeaker() {
+        val current = _uiState.value
+        if (current.activeSpeaker.role != SpeakerRole.CUSTOM) {
+            _uiState.value = current.copy(statusMessage = "Default speakers cannot be deleted")
+            return
+        }
+
+        val updatedSpeakers = current.availableSpeakers.filterNot { it.id == current.activeSpeaker.id }
+        val nextActiveSpeaker = updatedSpeakers.firstOrNull() ?: SpeakerPresets.thaiA
+        _uiState.value = current.copy(
+            availableSpeakers = updatedSpeakers,
+            activeSpeaker = nextActiveSpeaker,
+            liveTranscript = null,
+            speakerEditor = null,
+            statusMessage = "Deleted speaker"
+        )
+        persistCurrentSettings()
     }
 
     fun updateSpeakerDraft(label: String) {
@@ -278,6 +298,7 @@ class ConversationViewModel(
         targetLanguage: AppLanguage,
         text: String
     ) {
+        val synthesizeAudio = _uiState.value.outputMode == OutputMode.TEXT_AND_SPEECH
         viewModelScope.launch {
             runCatching {
                 processTurnUseCase.execute(
@@ -285,7 +306,7 @@ class ConversationViewModel(
                     sourceText = text,
                     sourceLanguage = sourceLanguage,
                     targetLanguage = targetLanguage,
-                    synthesizeAudio = current.outputMode == OutputMode.TEXT_AND_SPEECH
+                    synthesizeAudio = synthesizeAudio
                 )
             }.onSuccess { segment ->
                 historyRepository.append(segment)
