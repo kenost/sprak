@@ -10,6 +10,7 @@ import com.kenpat.sprak.data.model.OutputMode
 import com.kenpat.sprak.data.model.SpeakerPresets
 import com.kenpat.sprak.data.model.SpeakerRole
 import com.kenpat.sprak.data.model.SpeakerTag
+import com.kenpat.sprak.data.model.TranscriptStatus
 import com.kenpat.sprak.data.storage.InMemoryConversationHistoryRepository
 import com.kenpat.sprak.data.storage.InMemorySettingsPersistence
 import com.kenpat.sprak.data.storage.PersistedSettings
@@ -49,9 +50,14 @@ class ConversationViewModelPipelineTest {
 
         vm.simulateTranscriptPartial("Hello")
         vm.submitDemoTurn("Hello")
+
+        assertEquals(TranscriptStatus.PROCESSING, vm.uiState.value.segments.first().status)
+        assertEquals("Translating…", vm.uiState.value.segments.first().translatedText)
+
         advanceUntilIdle()
 
         assertEquals(1, vm.uiState.value.segments.size)
+        assertEquals(TranscriptStatus.FINAL, vm.uiState.value.segments.first().status)
         assertEquals("[stub:english] Hello", vm.uiState.value.segments.first().translatedText)
         assertNull(vm.uiState.value.liveTranscript)
         assertEquals(1, historyRepository.loadHistory().size)
@@ -61,7 +67,7 @@ class ConversationViewModelPipelineTest {
     fun pushToTalk_finalizesIntoReverseLanguageDirection() = runTest {
         val vm = ConversationViewModel(
             settingsPersistence = InMemorySettingsPersistence(
-                PersistedSettings(preferredOutputMode = OutputMode.TEXT_ONLY)
+                readySettings().copy(preferredOutputMode = OutputMode.TEXT_ONLY)
             )
         )
         advanceUntilIdle()
@@ -129,6 +135,24 @@ class ConversationViewModelPipelineTest {
     }
 
     @Test
+    fun clearingAzureConfig_stopsActiveCaptureModes() = runTest {
+        val audioCapture = RecordingAudioCaptureController()
+        val vm = ConversationViewModel(
+            audioCaptureController = audioCapture,
+            settingsPersistence = InMemorySettingsPersistence(readySettings())
+        )
+        advanceUntilIdle()
+
+        vm.onToggleListening()
+        vm.syncAzureConfigReady(false)
+
+        assertEquals(false, vm.uiState.value.isListening)
+        assertEquals(false, vm.uiState.value.isSpeaking)
+        assertEquals("Azure configuration required", vm.uiState.value.statusMessage)
+        assertEquals(listOf(SessionMode.LISTEN, SessionMode.SPEAK), audioCapture.stoppedModes)
+    }
+
+    @Test
     fun changingTargetLanguage_affectsListenTranslationDirection() = runTest {
         val vm = ConversationViewModel()
         advanceUntilIdle()
@@ -139,6 +163,38 @@ class ConversationViewModelPipelineTest {
 
         assertEquals(AppLanguage.SWEDISH, vm.uiState.value.languagePair.target)
         assertEquals("[stub:swedish] สวัสดี", vm.uiState.value.segments.first().translatedText)
+    }
+
+    @Test
+    fun clearTranscriptHistory_removesUiAndPersistedSegments() = runTest {
+        val historyRepository = InMemoryConversationHistoryRepository()
+        val vm = ConversationViewModel(historyRepository = historyRepository)
+        advanceUntilIdle()
+
+        vm.submitDemoTurn("Hello")
+        advanceUntilIdle()
+        vm.clearTranscriptHistory()
+        advanceUntilIdle()
+
+        assertEquals(emptyList<com.kenpat.sprak.data.model.TranscriptSegment>(), vm.uiState.value.segments)
+        assertEquals(emptyList<com.kenpat.sprak.data.model.TranscriptSegment>(), historyRepository.loadHistory())
+        assertEquals("Transcript cleared", vm.uiState.value.statusMessage)
+    }
+
+    @Test
+    fun transcriptExportText_formatsCompletedSegments() = runTest {
+        val vm = ConversationViewModel()
+        advanceUntilIdle()
+
+        vm.submitDemoTurn("Hello")
+        advanceUntilIdle()
+
+        val exportText = vm.transcriptExportText()
+
+        assertEquals(true, exportText.contains("Språk transcript"))
+        assertEquals(true, exportText.contains("Thai → English"))
+        assertEquals(true, exportText.contains("Thai A · Thai → English · final"))
+        assertEquals(true, exportText.contains("[stub:english] Hello"))
     }
 
     @Test
@@ -189,6 +245,19 @@ class ConversationViewModelPipelineTest {
         assertEquals(SpeakerPresets.thaiA, vm.uiState.value.activeSpeaker)
         assertEquals(SpeakerPresets.defaultRemoteSpeakers, vm.uiState.value.availableSpeakers)
         assertEquals("Default speakers cannot be deleted", vm.uiState.value.statusMessage)
+    }
+
+    @Test
+    fun saveSpeakerDraft_rejectsDuplicateSpeakerNames() = runTest {
+        val vm = ConversationViewModel(settingsPersistence = InMemorySettingsPersistence(readySettings()))
+        advanceUntilIdle()
+
+        vm.openCreateSpeaker()
+        vm.updateSpeakerDraft("thai a")
+        vm.saveSpeakerDraft()
+
+        assertEquals(SpeakerPresets.defaultRemoteSpeakers, vm.uiState.value.availableSpeakers)
+        assertEquals("Speaker name already exists", vm.uiState.value.statusMessage)
     }
 
     private class ScriptedAudioCaptureController(

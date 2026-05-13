@@ -58,6 +58,12 @@ fun SettingsScreen(
                     if (state.isAzureConfigured) "Azure is configured"
                     else "Azure is not configured yet"
                 )
+                if (!state.isAzureConfigured && state.missingAzureFields.isNotEmpty()) {
+                    Text(
+                        "Missing: ${state.missingAzureFields.joinToString()}",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
                 OutlinedTextField(
                     value = speechKey,
                     onValueChange = { speechKey = it },

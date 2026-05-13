@@ -4,7 +4,10 @@ import com.kenpat.sprak.data.config.AzureConfig
 import com.kenpat.sprak.data.model.AppLanguage
 import com.kenpat.sprak.data.model.SpeakerPresets
 import com.kenpat.sprak.data.service.AudioPlaybackController
+import com.kenpat.sprak.data.service.AzureConversationService
 import com.kenpat.sprak.data.service.AzureConversationServiceStub
+import com.kenpat.sprak.data.service.TranslationRequest
+import com.kenpat.sprak.data.service.TranslationResult
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,6 +55,24 @@ class ProcessConversationTurnUseCaseTest {
         assertTrue(segment.audioAvailable)
         assertTrue(playback.playInvoked)
     }
+
+    @Test
+    fun execute_leavesAudioUnavailableWhenSynthesisReturnsNoBytes() = runTest {
+        val playback = RecordingAudioPlaybackController()
+        val useCase = ProcessConversationTurnUseCase(EmptyAudioConversationService, playback)
+
+        val segment = useCase.execute(
+            speaker = SpeakerPresets.me,
+            sourceText = "Hello",
+            sourceLanguage = AppLanguage.ENGLISH,
+            targetLanguage = AppLanguage.THAI,
+            synthesizeAudio = true
+        )
+
+        assertEquals("translated:Hello", segment.translatedText)
+        assertFalse(segment.audioAvailable)
+        assertFalse(playback.playInvoked)
+    }
 }
 
 private class RecordingAudioPlaybackController : AudioPlaybackController {
@@ -62,4 +83,14 @@ private class RecordingAudioPlaybackController : AudioPlaybackController {
     }
 
     override suspend fun stop() = Unit
+}
+
+private object EmptyAudioConversationService : AzureConversationService {
+    override suspend fun translateText(request: TranslationRequest): TranslationResult {
+        return TranslationResult("translated:${request.sourceText}")
+    }
+
+    override suspend fun synthesizeSpeech(text: String, language: AppLanguage): ByteArray {
+        return ByteArray(0)
+    }
 }

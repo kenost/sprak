@@ -17,6 +17,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -56,7 +57,9 @@ fun ConversationScreen(
     onDismissSpeakerEditor: () -> Unit,
     onSaveSpeakerDraft: () -> Unit,
     onSimulateTranscriptPartial: (String) -> Unit,
-    onSubmitDemoTurn: (String) -> Unit
+    onSubmitDemoTurn: (String) -> Unit,
+    onClearTranscript: () -> Unit,
+    onShareTranscript: () -> Unit
 ) {
     var demoText by remember { mutableStateOf("") }
 
@@ -199,6 +202,20 @@ fun ConversationScreen(
                 }
             }
 
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Transcript", style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        onClick = onShareTranscript,
+                        enabled = state.segments.isNotEmpty()
+                    ) { Text("Share") }
+                    TextButton(
+                        onClick = onClearTranscript,
+                        enabled = state.segments.isNotEmpty() || state.liveTranscript != null
+                    ) { Text("Clear") }
+                }
+            }
+
             LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.segments) { segment -> SegmentCard(segment) }
             }
@@ -272,7 +289,7 @@ private fun LanguageDropdown(
             label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
-                .menuAnchor()
+                .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                 .fillMaxWidth()
         )
         ExposedDropdownMenu(

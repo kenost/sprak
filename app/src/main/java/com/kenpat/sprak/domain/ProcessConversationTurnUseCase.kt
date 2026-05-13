@@ -28,10 +28,12 @@ class ProcessConversationTurnUseCase(
             )
         )
 
+        var audioAvailable = false
         if (synthesizeAudio) {
             val audioBytes = service.synthesizeSpeech(translation.translatedText, targetLanguage)
             if (audioBytes.isNotEmpty()) {
                 audioPlaybackController.play(audioBytes)
+                audioAvailable = true
             }
         }
 
@@ -44,7 +46,7 @@ class ProcessConversationTurnUseCase(
             translatedText = translation.translatedText,
             status = TranscriptStatus.FINAL,
             timestampMillis = System.currentTimeMillis(),
-            audioAvailable = synthesizeAudio
+            audioAvailable = audioAvailable
         )
     }
 }

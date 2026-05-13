@@ -1,8 +1,11 @@
 package com.kenpat.sprak.ui
 
+import com.kenpat.sprak.data.config.AzureConfig
 import com.kenpat.sprak.data.model.OutputMode
 import com.kenpat.sprak.data.model.SpeakerPresets
 import com.kenpat.sprak.data.model.TranscriptStatus
+import com.kenpat.sprak.data.storage.InMemorySettingsPersistence
+import com.kenpat.sprak.data.storage.PersistedSettings
 import com.kenpat.sprak.ui.screens.ConversationViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,8 +43,9 @@ class ConversationViewModelTest {
 
     @Test
     fun listeningToggle_requiresPermissionUntilGranted() {
-        val vm = ConversationViewModel()
+        val vm = ConversationViewModel(settingsPersistence = InMemorySettingsPersistence(readySettings()))
         dispatcher.scheduler.advanceUntilIdle()
+        vm.syncMicrophonePermission(false)
         vm.onToggleListening()
         assertFalse(vm.uiState.value.isListening)
 
@@ -79,4 +83,14 @@ class ConversationViewModelTest {
         assertEquals("Sawat", vm.uiState.value.liveTranscript?.sourceText)
         assertEquals(TranscriptStatus.PARTIAL, vm.uiState.value.liveTranscript?.status)
     }
+
+    private fun readySettings() = PersistedSettings(
+        azureConfig = AzureConfig(
+            speechKey = "speech",
+            speechRegion = "westeurope",
+            translatorKey = "translator",
+            translatorRegion = "global"
+        ),
+        microphonePermissionGranted = true
+    )
 }

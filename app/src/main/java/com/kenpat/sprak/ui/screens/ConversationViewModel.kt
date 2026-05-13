@@ -15,6 +15,7 @@ import com.kenpat.sprak.data.model.SpeakerEditorMode
 import com.kenpat.sprak.data.model.SpeakerPresets
 import com.kenpat.sprak.data.model.SpeakerRole
 import com.kenpat.sprak.data.model.SpeakerTag
+import com.kenpat.sprak.data.model.TranscriptSegment
 import com.kenpat.sprak.data.model.TranscriptStatus
 import com.kenpat.sprak.data.service.AzureConversationServiceStub
 import com.kenpat.sprak.data.storage.ConversationHistoryRepository
@@ -28,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.UUID
 
 class ConversationViewModel(
     private val stateMachine: ConversationStateMachine = ConversationStateMachine(),
@@ -76,8 +78,14 @@ class ConversationViewModel(
     }
 
     fun syncAzureConfigReady(isReady: Boolean) {
+        if (!isReady) {
+            audioCaptureController.stopCapture(SessionMode.LISTEN)
+            audioCaptureController.stopCapture(SessionMode.SPEAK)
+        }
         _uiState.value = _uiState.value.copy(
             azureConfigReady = isReady,
+            isListening = if (isReady) _uiState.value.isListening else false,
+            isSpeaking = if (isReady) _uiState.value.isSpeaking else false,
             statusMessage = if (isReady && _uiState.value.statusMessage == "Azure configuration required") {
                 "Ready"
             } else if (!isReady) {
@@ -181,6 +189,13 @@ class ConversationViewModel(
             _uiState.value = current.copy(statusMessage = "Speaker name is required")
             return
         }
+        val duplicateSpeaker = current.availableSpeakers.any { speaker ->
+            speaker.label.equals(label, ignoreCase = true) && speaker.id != draft.speakerId
+        }
+        if (duplicateSpeaker) {
+            _uiState.value = current.copy(statusMessage = "Speaker name already exists")
+            return
+        }
 
         val updatedSpeakers = when (draft.mode) {
             SpeakerEditorMode.CREATE -> current.availableSpeakers + SpeakerPresets.createCustom(label)
@@ -227,6 +242,34 @@ class ConversationViewModel(
         }
 
         processFinalTranscript(speaker, sourceLanguage, targetLanguage, text)
+    }
+
+    fun clearTranscriptHistory() {
+        _uiState.value = _uiState.value.copy(
+            segments = emptyList(),
+            liveTranscript = null,
+            statusMessage = "Transcript cleared"
+        )
+        viewModelScope.launch {
+            historyRepository.replaceAll(emptyList())
+        }
+    }
+
+    fun transcriptExportText(): String {
+        val segments = _uiState.value.segments
+        if (segments.isEmpty()) return ""
+
+        return buildString {
+            appendLine("Språk transcript")
+            appendLine("${_uiState.value.languagePair.source.label} → ${_uiState.value.languagePair.target.label}")
+            appendLine()
+            segments.forEach { segment ->
+                appendLine("${segment.speaker.label} · ${segment.sourceLanguage.label} → ${segment.targetLanguage.label} · ${segment.status.name.lowercase()}")
+                appendLine(segment.sourceText)
+                appendLine(segment.translatedText)
+                appendLine()
+            }
+        }.trimEnd()
     }
 
     private fun startAudioCapture(sessionMode: SessionMode) {
@@ -298,7 +341,24 @@ class ConversationViewModel(
         targetLanguage: AppLanguage,
         text: String
     ) {
+        val pendingSegment = TranscriptSegment(
+            id = UUID.randomUUID().toString(),
+            speaker = speaker,
+            sourceLanguage = sourceLanguage,
+            targetLanguage = targetLanguage,
+            sourceText = text,
+            translatedText = "Translating…",
+            status = TranscriptStatus.PROCESSING,
+            timestampMillis = System.currentTimeMillis(),
+            audioAvailable = false
+        )
         val synthesizeAudio = _uiState.value.outputMode == OutputMode.TEXT_AND_SPEECH
+        _uiState.value = _uiState.value.copy(
+            segments = _uiState.value.segments + pendingSegment,
+            liveTranscript = null,
+            statusMessage = "Translating ${speaker.label} turn"
+        )
+
         viewModelScope.launch {
             runCatching {
                 processTurnUseCase.execute(
@@ -309,17 +369,32 @@ class ConversationViewModel(
                     synthesizeAudio = synthesizeAudio
                 )
             }.onSuccess { segment ->
-                historyRepository.append(segment)
+                val completedSegment = segment.copy(id = pendingSegment.id)
+                historyRepository.append(completedSegment)
                 _uiState.value = _uiState.value.copy(
-                    segments = _uiState.value.segments + segment,
+                    segments = replaceSegment(_uiState.value.segments, completedSegment),
                     liveTranscript = null,
-                    statusMessage = "Processed ${segment.speaker.label} turn"
+                    statusMessage = "Processed ${completedSegment.speaker.label} turn"
                 )
             }.onFailure { error ->
+                val failedSegment = pendingSegment.copy(
+                    translatedText = error.message ?: "Failed to process turn",
+                    status = TranscriptStatus.FAILED
+                )
                 _uiState.value = _uiState.value.copy(
+                    segments = replaceSegment(_uiState.value.segments, failedSegment),
                     statusMessage = error.message ?: "Failed to process turn"
                 )
             }
+        }
+    }
+
+    private fun replaceSegment(
+        segments: List<TranscriptSegment>,
+        replacement: TranscriptSegment
+    ): List<TranscriptSegment> {
+        return segments.map { segment ->
+            if (segment.id == replacement.id) replacement else segment
         }
     }
 

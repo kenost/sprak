@@ -1,6 +1,7 @@
 package com.kenpat.sprak
 
 import android.Manifest
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -104,10 +105,25 @@ class MainActivity : ComponentActivity() {
                         onDismissSpeakerEditor = viewModel::dismissSpeakerEditor,
                         onSaveSpeakerDraft = viewModel::saveSpeakerDraft,
                         onSimulateTranscriptPartial = viewModel::simulateTranscriptPartial,
-                        onSubmitDemoTurn = viewModel::submitDemoTurn
+                        onSubmitDemoTurn = viewModel::submitDemoTurn,
+                        onClearTranscript = viewModel::clearTranscriptHistory,
+                        onShareTranscript = {
+                            shareTranscript(viewModel.transcriptExportText())
+                        }
                     )
                 }
             }
         }
+    }
+
+    private fun shareTranscript(text: String) {
+        if (text.isBlank()) return
+
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "Språk transcript")
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        startActivity(Intent.createChooser(intent, "Share transcript"))
     }
 }

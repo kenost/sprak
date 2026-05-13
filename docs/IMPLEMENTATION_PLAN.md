@@ -13,13 +13,18 @@
 - Audio capture event pipeline from partial/final transcripts into translation turns
 - Language-pair selectors for Thai/English/Finnish/Swedish with settings persistence
 - Runtime permission hardening: capture is stopped when microphone permission is revoked and live capture buttons are disabled until permission is granted
-- Azure config readiness surfaced on the conversation screen; live capture is blocked until Speech + Translator config is ready
-- Speaker creation/editing/deletion UI with persisted speaker list and active-speaker restore; default speakers are protected from deletion
-- Unit tests for state machine, view model behavior, settings, persistence, language-pair changes, config readiness, permission revocation, persisted speakers, speaker deletion, and audio-capture handoff
+- Azure config readiness surfaced on the conversation screen; live capture is blocked until Speech + Translator config is ready and stopped if config becomes incomplete
+- Settings screen reports exactly which Azure fields are missing
+- Speaker creation/editing/deletion UI with persisted speaker list and active-speaker restore; default speakers are protected from deletion and duplicate speaker names are rejected
+- Transcript finalization now inserts an immediate processing row, then replaces it with the translated result or a failed row
+- Clear transcript action that removes in-memory and persisted history
+- Share/export transcript action using Android text sharing
+- Audio availability now reflects whether TTS actually returned playable bytes
+- Unit tests for state machine, view model behavior, settings, persistence, language-pair changes, config readiness, missing Azure field reporting, permission/config revocation, persisted speakers, speaker deletion, duplicate speaker names, transcript processing rows, transcript clearing, transcript export formatting, TTS audio availability, and audio-capture handoff
 
 ## Still to implement next
-- Device validation of Azure Speech recognition on real Android hardware
-- Transcript partial/final streaming updates
+- Execute `docs/DEVICE_TEST_PLAN.md` on Android hardware/emulator
+- First-device install/polish pass
 
 ## Local verification status
-JVM-side Gradle verification has previously produced unit-test reports and a debug APK in `app/build/`. Current heartbeat verification is blocked because this runtime does not expose `java`/`JAVA_HOME`; device/emulator-backed Android tests still depend on an attached runtime target.
+Local verification is passing with local Gradle 8.9. Use `scripts/verify-local.sh` to run `git diff --check`, helper script syntax checks, `:app:testDebugUnitTest`, `:app:assembleDebug`, and APK SHA-256 output. The latest debug APK is `app/build/outputs/apk/debug/app-debug.apk` (71 MB, latest SHA-256 `0c516976c070820bdc05f1c38694154961ecc69ebef9c64a08d4e091e57a90ac`). Device/emulator-backed Android tests still depend on an attached runtime target.

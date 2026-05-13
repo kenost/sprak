@@ -120,7 +120,9 @@ class ConversationStateMachine {
             ),
             statusMessage = when (status) {
                 TranscriptStatus.PARTIAL -> "Listening… ${speaker.label}"
+                TranscriptStatus.PROCESSING -> "Translating ${speaker.label} transcript"
                 TranscriptStatus.FINAL -> "Processing ${speaker.label} transcript"
+                TranscriptStatus.FAILED -> "Failed to process ${speaker.label} transcript"
             }
         )
     }

@@ -13,7 +13,7 @@ enum class SpeakerRole { ME, THAI_A, THAI_B, CUSTOM }
 
 enum class SessionMode { LISTEN, SPEAK }
 
-enum class TranscriptStatus { PARTIAL, FINAL }
+enum class TranscriptStatus { PARTIAL, PROCESSING, FINAL, FAILED }
 
 enum class OutputMode { TEXT_ONLY, TEXT_AND_SPEECH }
 

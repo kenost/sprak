@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 data class SettingsUiState(
     val azureConfig: AzureConfig = AzureConfig(),
     val isAzureConfigured: Boolean = false,
+    val missingAzureFields: List<String> = AzureConfig().missingFields(),
     val microphonePermissionGranted: Boolean = false,
     val saveStatusMessage: String = ""
 )
@@ -46,6 +47,7 @@ class SettingsViewModel(
         val next = _uiState.value.copy(
             azureConfig = config,
             isAzureConfigured = config.isReady(),
+            missingAzureFields = config.missingFields(),
             saveStatusMessage = "Azure configuration saved"
         )
         _uiState.value = next
@@ -60,6 +62,16 @@ private fun PersistedSettings.toUiState(): SettingsUiState {
     return SettingsUiState(
         azureConfig = azureConfig,
         isAzureConfigured = azureConfig.isReady(),
+        missingAzureFields = azureConfig.missingFields(),
         microphonePermissionGranted = microphonePermissionGranted
     )
+}
+
+private fun AzureConfig.missingFields(): List<String> {
+    return buildList {
+        if (speechKey.isBlank()) add("Speech key")
+        if (speechRegion.isBlank()) add("Speech region")
+        if (translatorKey.isBlank()) add("Translator key")
+        if (translatorRegion.isBlank()) add("Translator region")
+    }
 }

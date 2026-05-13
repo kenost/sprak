@@ -35,6 +35,10 @@ class SettingsViewModelTest {
         val vm = SettingsViewModel()
         dispatcher.scheduler.advanceUntilIdle()
         assertFalse(vm.uiState.value.microphonePermissionGranted)
+        assertEquals(
+            listOf("Speech key", "Speech region", "Translator key", "Translator region"),
+            vm.uiState.value.missingAzureFields
+        )
     }
 
     @Test
@@ -63,6 +67,29 @@ class SettingsViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertTrue(vm.uiState.value.isAzureConfigured)
+        assertEquals(emptyList<String>(), vm.uiState.value.missingAzureFields)
         assertEquals("westeurope", runBlocking { persistence.load().azureConfig.speechRegion })
+    }
+
+    @Test
+    fun updateAzureConfig_reportsOnlyMissingFields() {
+        val vm = SettingsViewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        vm.updateAzureConfig(
+            AzureConfig(
+                speechKey = "speech",
+                speechRegion = "westeurope",
+                translatorKey = "",
+                translatorRegion = ""
+            )
+        )
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isAzureConfigured)
+        assertEquals(
+            listOf("Translator key", "Translator region"),
+            vm.uiState.value.missingAzureFields
+        )
     }
 }
