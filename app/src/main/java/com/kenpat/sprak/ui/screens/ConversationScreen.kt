@@ -202,6 +202,23 @@ fun ConversationScreen(
                 }
             }
 
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(
+                    onClick = onToggleListening,
+                    enabled = state.microphonePermissionGranted && state.azureConfigReady,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(if (state.isListening) "Stop listening" else "Start listening")
+                }
+                Button(
+                    onClick = { if (state.isSpeaking) onPushToTalkStop() else onPushToTalkStart() },
+                    enabled = state.microphonePermissionGranted && state.azureConfigReady,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(if (state.isSpeaking) "Stop speaking" else "Push to talk")
+                }
+            }
+
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Transcript", style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -218,23 +235,6 @@ fun ConversationScreen(
 
             LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.segments) { segment -> SegmentCard(segment) }
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
-                    onClick = onToggleListening,
-                    enabled = state.microphonePermissionGranted && state.azureConfigReady,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(if (state.isListening) "Stop listening" else "Start listening")
-                }
-                Button(
-                    onClick = { if (state.isSpeaking) onPushToTalkStop() else onPushToTalkStart() },
-                    enabled = state.microphonePermissionGranted && state.azureConfigReady,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(if (state.isSpeaking) "Stop speaking" else "Push to talk")
-                }
             }
         }
     }
