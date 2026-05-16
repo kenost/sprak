@@ -11,9 +11,13 @@ import com.kenpat.sprak.data.model.SpeakerPresets
 import com.kenpat.sprak.data.model.SpeakerRole
 import com.kenpat.sprak.data.model.SpeakerTag
 import com.kenpat.sprak.data.model.TranscriptStatus
+import com.kenpat.sprak.data.service.AzureConversationService
+import com.kenpat.sprak.data.service.TranslationRequest
+import com.kenpat.sprak.data.service.TranslationResult
 import com.kenpat.sprak.data.storage.InMemoryConversationHistoryRepository
 import com.kenpat.sprak.data.storage.InMemorySettingsPersistence
 import com.kenpat.sprak.data.storage.PersistedSettings
+import com.kenpat.sprak.domain.ProcessConversationTurnUseCase
 import com.kenpat.sprak.ui.screens.ConversationViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -166,6 +170,26 @@ class ConversationViewModelPipelineTest {
     }
 
     @Test
+    fun failedProcessingTurn_persistsFailedSegment() = runTest {
+        val historyRepository = InMemoryConversationHistoryRepository()
+        val vm = ConversationViewModel(
+            processTurnUseCase = ProcessConversationTurnUseCase(FailingConversationService()),
+            historyRepository = historyRepository
+        )
+        advanceUntilIdle()
+
+        vm.submitDemoTurn("Hello")
+        advanceUntilIdle()
+
+        assertEquals(1, vm.uiState.value.segments.size)
+        assertEquals(TranscriptStatus.FAILED, vm.uiState.value.segments.first().status)
+        assertEquals("translator unavailable", vm.uiState.value.segments.first().translatedText)
+        assertEquals("translator unavailable", vm.uiState.value.statusMessage)
+        assertEquals(1, historyRepository.loadHistory().size)
+        assertEquals(TranscriptStatus.FAILED, historyRepository.loadHistory().first().status)
+    }
+
+    @Test
     fun clearTranscriptHistory_removesUiAndPersistedSegments() = runTest {
         val historyRepository = InMemoryConversationHistoryRepository()
         val vm = ConversationViewModel(historyRepository = historyRepository)
@@ -293,6 +317,14 @@ class ConversationViewModelPipelineTest {
         override fun stopCapture(sessionMode: SessionMode) {
             stoppedModes += sessionMode
         }
+    }
+
+    private class FailingConversationService : AzureConversationService {
+        override suspend fun translateText(request: TranslationRequest): TranslationResult {
+            error("translator unavailable")
+        }
+
+        override suspend fun synthesizeSpeech(text: String, language: AppLanguage): ByteArray = ByteArray(0)
     }
 
     private fun readySettings() = PersistedSettings(

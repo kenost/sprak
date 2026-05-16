@@ -1,6 +1,14 @@
-# Uncommitted Changeset
+# Local Changeset / Push Handoff
 
-This file summarizes the current local Språk changes so they are easy to review/commit once git identity is configured.
+This file summarizes the local Språk work that is committed in this branch but not yet pushed to `origin/main`.
+
+## Local commit stack
+
+- `b6fd9d3` Add initial Android translator app
+- `0116e51` Add speaker deletion controls
+- `a19d836` Update local changes before pushing
+
+The branch is currently ahead of `origin/main`; do not push without Ken's confirmation.
 
 ## Conversation UX
 
@@ -15,7 +23,7 @@ This file summarizes the current local Språk changes so they are easy to review
 
 - Final transcripts immediately appear as processing rows.
 - Successful translations replace processing rows with final rows.
-- Failures become failed transcript rows.
+- Failures become persisted failed transcript rows.
 - Transcript history can be cleared from UI and persistence.
 - Transcript history can be shared/exported through Android text sharing.
 
@@ -31,11 +39,11 @@ This file summarizes the current local Språk changes so they are easy to review
 - Phase 1 spec expanded.
 - Implementation plan updated with verification status.
 - Device test plan added for first phone/emulator pass.
-- `scripts/device-test-preflight.sh` added to report adb path, APK checksum, connected devices, install status, and optionally launch the app.
-- `scripts/install-debug-apk.sh` added for adb install.
-- `scripts/verify-local.sh` added for local test + debug APK verification.
-- `scripts/README.md` added to document helper script usage.
-- `scripts/commit-local-changes.sh` added as a guarded commit helper for this changeset once git identity is configured; it runs `scripts/verify-local.sh` before committing.
+- `scripts/device-test-preflight.sh` reports adb path, APK checksum, connected devices, install status, and can optionally launch the app.
+- `scripts/install-debug-apk.sh` installs the debug APK with clearer adb/device errors.
+- `scripts/verify-local.sh` runs local verification and reports the debug APK SHA-256.
+- `scripts/README.md` documents helper script usage.
+- `scripts/commit-local-changes.sh` runs `scripts/verify-local.sh` before creating a local commit.
 
 ## Verification
 
@@ -45,12 +53,15 @@ Recently passing locally:
 git diff --check
 bash -n scripts/install-debug-apk.sh scripts/device-test-preflight.sh scripts/verify-local.sh scripts/commit-local-changes.sh
 scripts/verify-local.sh
+./gradle-8.9/bin/gradle :app:testDebugUnitTest --no-daemon
 ```
 
-## Commit blocker
+## Remaining external validation
 
-Git commit is blocked until `user.name` and `user.email` are configured for this repo or globally. After that, run:
+Device/emulator validation is still pending. When a target is connected and authorized, run:
 
 ```bash
-scripts/commit-local-changes.sh
+scripts/device-test-preflight.sh
+scripts/install-debug-apk.sh
+scripts/device-test-preflight.sh --launch
 ```

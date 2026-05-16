@@ -381,6 +381,7 @@ class ConversationViewModel(
                     translatedText = error.message ?: "Failed to process turn",
                     status = TranscriptStatus.FAILED
                 )
+                historyRepository.append(failedSegment)
                 _uiState.value = _uiState.value.copy(
                     segments = replaceSegment(_uiState.value.segments, failedSegment),
                     statusMessage = error.message ?: "Failed to process turn"

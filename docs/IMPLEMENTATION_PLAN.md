@@ -16,7 +16,7 @@
 - Azure config readiness surfaced on the conversation screen; live capture is blocked until Speech + Translator config is ready and stopped if config becomes incomplete
 - Settings screen reports exactly which Azure fields are missing
 - Speaker creation/editing/deletion UI with persisted speaker list and active-speaker restore; default speakers are protected from deletion and duplicate speaker names are rejected
-- Transcript finalization now inserts an immediate processing row, then replaces it with the translated result or a failed row
+- Transcript finalization now inserts an immediate processing row, then replaces it with the translated result or a persisted failed row
 - Clear transcript action that removes in-memory and persisted history
 - Share/export transcript action using Android text sharing
 - Audio availability now reflects whether TTS actually returned playable bytes
