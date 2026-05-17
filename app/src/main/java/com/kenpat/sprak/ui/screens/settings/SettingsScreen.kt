@@ -3,11 +3,15 @@ package com.kenpat.sprak.ui.screens.settings
 import android.Manifest
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -31,6 +35,7 @@ fun SettingsScreen(
     state: SettingsUiState,
     onPermissionResult: (Boolean) -> Unit,
     onAzureConfigSaved: (AzureConfig) -> Unit,
+    onDeveloperOptionsChanged: (Boolean) -> Unit,
     onBack: () -> Unit
 ) {
     val microphonePermission = rememberPermissionState(Manifest.permission.RECORD_AUDIO)
@@ -46,6 +51,7 @@ fun SettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -121,6 +127,19 @@ fun SettingsScreen(
                     Button(onClick = { microphonePermission.launchPermissionRequest() }) {
                         Text("Grant microphone permission")
                     }
+                }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Developer options", style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Checkbox(
+                        checked = state.developerOptionsEnabled,
+                        onCheckedChange = onDeveloperOptionsChanged
+                    )
+                    Text("Show transcript simulator")
                 }
             }
         }

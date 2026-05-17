@@ -19,7 +19,8 @@ data class PersistedSettings(
     val preferredOutputMode: OutputMode = OutputMode.TEXT_ONLY,
     val languagePair: LanguagePair = LanguagePair(AppLanguage.THAI, AppLanguage.ENGLISH),
     val speakers: List<SpeakerTag> = SpeakerPresets.defaultRemoteSpeakers,
-    val activeSpeakerId: String = SpeakerPresets.thaiA.id
+    val activeSpeakerId: String = SpeakerPresets.thaiA.id,
+    val developerOptionsEnabled: Boolean = false
 )
 
 interface SettingsPersistence {
@@ -74,11 +75,15 @@ class AndroidSettingsPersistence(
                 sharedPreferences.getString(KEY_SPEAKERS, null)
             ),
             activeSpeakerId = sharedPreferences.getString(KEY_ACTIVE_SPEAKER_ID, SpeakerPresets.thaiA.id)
-                ?: SpeakerPresets.thaiA.id
+                ?: SpeakerPresets.thaiA.id,
+            developerOptionsEnabled = sharedPreferences.getBoolean(KEY_DEVELOPER_OPTIONS_ENABLED, false)
         )
     }
 
     override fun save(settings: PersistedSettings) {
+        val normalizedSpeakers = settings.speakers.map { speaker ->
+            if (speaker.id == settings.activeSpeakerId) speaker.copy(label = speaker.label) else speaker
+        }
         sharedPreferences.edit()
             .putString(KEY_SPEECH_KEY, settings.azureConfig.speechKey)
             .putString(KEY_SPEECH_REGION, settings.azureConfig.speechRegion)
@@ -88,8 +93,9 @@ class AndroidSettingsPersistence(
             .putString(KEY_PREFERRED_OUTPUT_MODE, settings.preferredOutputMode.name)
             .putString(KEY_SOURCE_LANGUAGE, settings.languagePair.source.name)
             .putString(KEY_TARGET_LANGUAGE, settings.languagePair.target.name)
-            .putString(KEY_SPEAKERS, SpeakerListCodec.encode(settings.speakers))
+            .putString(KEY_SPEAKERS, SpeakerListCodec.encode(normalizedSpeakers))
             .putString(KEY_ACTIVE_SPEAKER_ID, settings.activeSpeakerId)
+            .putBoolean(KEY_DEVELOPER_OPTIONS_ENABLED, settings.developerOptionsEnabled)
             .apply()
     }
 
@@ -105,6 +111,7 @@ class AndroidSettingsPersistence(
         const val KEY_TARGET_LANGUAGE = "conversation.targetLanguage"
         const val KEY_SPEAKERS = "conversation.speakers"
         const val KEY_ACTIVE_SPEAKER_ID = "conversation.activeSpeakerId"
+        const val KEY_DEVELOPER_OPTIONS_ENABLED = "ui.developerOptionsEnabled"
     }
 }
 

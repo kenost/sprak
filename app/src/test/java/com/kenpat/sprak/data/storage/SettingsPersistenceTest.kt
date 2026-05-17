@@ -6,11 +6,32 @@ import com.kenpat.sprak.data.model.LanguagePair
 import com.kenpat.sprak.data.model.SpeakerRole
 import com.kenpat.sprak.data.model.SpeakerTag
 import kotlinx.coroutines.test.runTest
+import com.kenpat.sprak.ui.screens.ConversationViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SettingsPersistenceTest {
+    private val dispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setup() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
     @Test
     fun saveAndLoad_roundTripsSettings() = runTest {
         val store = InMemorySettingsPersistence()
@@ -28,7 +49,8 @@ class SettingsPersistenceTest {
                 SpeakerTag("thai_a", "Nok", SpeakerRole.THAI_A),
                 SpeakerTag("custom-1", "Hotel desk", SpeakerRole.CUSTOM)
             ),
-            activeSpeakerId = "thai_b"
+            activeSpeakerId = "thai_b",
+            developerOptionsEnabled = true
         )
 
         store.save(settings)
@@ -40,5 +62,41 @@ class SettingsPersistenceTest {
         assertEquals(LanguagePair(AppLanguage.THAI, AppLanguage.SWEDISH), loaded.languagePair)
         assertEquals("Hotel desk", loaded.speakers.last().label)
         assertEquals("thai_b", loaded.activeSpeakerId)
+        assertTrue(loaded.developerOptionsEnabled)
+    }
+
+    @Test
+    fun editedSpeakerName_isPersistedAcrossRestart() = runTest {
+        val store = InMemorySettingsPersistence()
+        val vm = ConversationViewModel(settingsPersistence = store)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        vm.openCreateSpeaker()
+        vm.updateSpeakerDraft("Market vendor")
+        vm.saveSpeakerDraft()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val restarted = ConversationViewModel(settingsPersistence = store)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(restarted.uiState.value.availableSpeakers.any { it.label == "Market vendor" })
+    }
+
+    @Test
+    fun outputMode_isPersistedAcrossRestart() = runTest {
+        val store = InMemorySettingsPersistence()
+        val vm = ConversationViewModel(settingsPersistence = store)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        vm.onOutputModeChanged(com.kenpat.sprak.data.model.OutputMode.TEXT_AND_SPEECH)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val restarted = ConversationViewModel(settingsPersistence = store)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(
+            com.kenpat.sprak.data.model.OutputMode.TEXT_AND_SPEECH,
+            restarted.uiState.value.outputMode
+        )
     }
 }

@@ -16,6 +16,7 @@ data class SettingsUiState(
     val isAzureConfigured: Boolean = false,
     val missingAzureFields: List<String> = AzureConfig().missingFields(),
     val microphonePermissionGranted: Boolean = false,
+    val developerOptionsEnabled: Boolean = false,
     val saveStatusMessage: String = ""
 )
 
@@ -56,6 +57,18 @@ class SettingsViewModel(
             persistence.save(existing.copy(azureConfig = config))
         }
     }
+
+    fun setDeveloperOptionsEnabled(enabled: Boolean) {
+        val next = _uiState.value.copy(
+            developerOptionsEnabled = enabled,
+            saveStatusMessage = "Developer options ${if (enabled) "enabled" else "disabled"}"
+        )
+        _uiState.value = next
+        viewModelScope.launch {
+            val existing = persistence.load()
+            persistence.save(existing.copy(developerOptionsEnabled = enabled))
+        }
+    }
 }
 
 private fun PersistedSettings.toUiState(): SettingsUiState {
@@ -63,7 +76,8 @@ private fun PersistedSettings.toUiState(): SettingsUiState {
         azureConfig = azureConfig,
         isAzureConfigured = azureConfig.isReady(),
         missingAzureFields = azureConfig.missingFields(),
-        microphonePermissionGranted = microphonePermissionGranted
+        microphonePermissionGranted = microphonePermissionGranted,
+        developerOptionsEnabled = developerOptionsEnabled
     )
 }
 

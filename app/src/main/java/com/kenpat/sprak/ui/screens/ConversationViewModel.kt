@@ -17,7 +17,10 @@ import com.kenpat.sprak.data.model.SpeakerRole
 import com.kenpat.sprak.data.model.SpeakerTag
 import com.kenpat.sprak.data.model.TranscriptSegment
 import com.kenpat.sprak.data.model.TranscriptStatus
+import com.kenpat.sprak.data.service.AudioPlaybackController
+import com.kenpat.sprak.data.service.AzureConversationService
 import com.kenpat.sprak.data.service.AzureConversationServiceStub
+import com.kenpat.sprak.data.service.NoOpAudioPlaybackController
 import com.kenpat.sprak.data.storage.ConversationHistoryRepository
 import com.kenpat.sprak.data.storage.InMemoryConversationHistoryRepository
 import com.kenpat.sprak.data.storage.InMemorySettingsPersistence
@@ -43,6 +46,15 @@ class ConversationViewModel(
             )
         )
     ),
+    private val speechService: AzureConversationService = AzureConversationServiceStub(
+        AzureConfig(
+            speechKey = "speech",
+            speechRegion = "westeurope",
+            translatorKey = "translator",
+            translatorRegion = "global"
+        )
+    ),
+    private val audioPlaybackController: AudioPlaybackController = NoOpAudioPlaybackController(),
     private val audioCaptureController: AudioCaptureController = StubAudioCaptureController(),
     private val historyRepository: ConversationHistoryRepository = InMemoryConversationHistoryRepository(),
     private val settingsPersistence: SettingsPersistence = InMemorySettingsPersistence()
@@ -55,13 +67,20 @@ class ConversationViewModel(
             val settings = settingsPersistence.load()
             val history = historyRepository.loadHistory()
             val activeSpeaker = resolveSpeaker(settings.activeSpeakerId, settings.speakers)
+            val availableSpeakers = settings.speakers.map { speaker ->
+                when {
+                    speaker.id == activeSpeaker.id -> activeSpeaker
+                    speaker.label == activeSpeaker.label -> activeSpeaker
+                    else -> speaker
+                }
+            }
             _uiState.value = _uiState.value.copy(
                 outputMode = settings.preferredOutputMode,
                 languagePair = settings.languagePair,
                 microphonePermissionGranted = settings.microphonePermissionGranted,
                 azureConfigReady = settings.azureConfig.isReady(),
                 activeSpeaker = activeSpeaker,
-                availableSpeakers = settings.speakers,
+                availableSpeakers = availableSpeakers,
                 segments = history,
                 statusMessage = initialStatusMessage(settings)
             )
@@ -210,13 +229,20 @@ class ConversationViewModel(
             }
         } ?: current.activeSpeaker
 
-        _uiState.value = current.copy(
-            availableSpeakers = updatedSpeakers,
-            activeSpeaker = nextActiveSpeaker,
+        val resolvedActiveSpeaker = updatedSpeakers.firstOrNull { it.id == nextActiveSpeaker.id }
+            ?: updatedSpeakers.firstOrNull { it.label == label }
+            ?: nextActiveSpeaker
+
+        val updatedState = current.copy(
+            availableSpeakers = updatedSpeakers.map { speaker ->
+                if (speaker.id == resolvedActiveSpeaker.id) resolvedActiveSpeaker else speaker
+            },
+            activeSpeaker = resolvedActiveSpeaker,
             speakerEditor = null,
-            statusMessage = "Speaker: ${nextActiveSpeaker.label}"
+            statusMessage = "Speaker: ${resolvedActiveSpeaker.label}"
         )
-        persistCurrentSettings()
+        _uiState.value = updatedState
+        persistCurrentSettings(updatedState)
     }
 
     fun simulateTranscriptPartial(text: String) {
@@ -242,6 +268,36 @@ class ConversationViewModel(
         }
 
         processFinalTranscript(speaker, sourceLanguage, targetLanguage, text)
+    }
+
+    fun speakText(text: String, language: AppLanguage) {
+        if (text.isBlank()) return
+        viewModelScope.launch {
+            val current = _uiState.value
+            val speakSpeaker = SpeakerTag("playback", "Playback", SpeakerRole.CUSTOM)
+            val sourceLanguage = language
+            val targetLanguage = language
+            _uiState.value = current.copy(statusMessage = "Playing ${language.label} text")
+            runCatching {
+                processTurnUseCase.execute(
+                    speaker = speakSpeaker,
+                    sourceText = text,
+                    sourceLanguage = sourceLanguage,
+                    targetLanguage = targetLanguage,
+                    synthesizeAudio = true
+                )
+            }.onSuccess { segment ->
+                _uiState.value = _uiState.value.copy(
+                    statusMessage = if (segment.audioAvailable) {
+                        "Playing ${language.label} text"
+                    } else {
+                        "Playback finished"
+                    }
+                )
+            }.onFailure { error ->
+                _uiState.value = _uiState.value.copy(statusMessage = "[playback] ${error.message ?: "failed"}")
+            }
+        }
     }
 
     fun clearTranscriptHistory() {
@@ -399,20 +455,22 @@ class ConversationViewModel(
         }
     }
 
-    private fun persistCurrentSettings() {
-        val state = _uiState.value
+    private fun persistCurrentSettings(state: ConversationUiState = _uiState.value) {
         viewModelScope.launch {
-            settingsPersistence.save(
-                PersistedSettings(
-                    azureConfig = settingsPersistence.load().azureConfig,
-                    microphonePermissionGranted = state.microphonePermissionGranted,
-                    preferredOutputMode = state.outputMode,
-                    languagePair = state.languagePair,
-                    speakers = state.availableSpeakers,
-                    activeSpeakerId = state.activeSpeaker.id
-                )
-            )
+            settingsPersistence.save(state.toPersistedSettings())
         }
+    }
+
+    private fun ConversationUiState.toPersistedSettings(): PersistedSettings {
+        return PersistedSettings(
+            azureConfig = settingsPersistence.load().azureConfig,
+            microphonePermissionGranted = microphonePermissionGranted,
+            preferredOutputMode = outputMode,
+            languagePair = languagePair,
+            speakers = availableSpeakers,
+            activeSpeakerId = activeSpeaker.id,
+            developerOptionsEnabled = false
+        )
     }
 
     private fun resolveSpeaker(activeSpeakerId: String, speakers: List<SpeakerTag>): SpeakerTag {

@@ -1,6 +1,7 @@
 package com.kenpat.sprak.data.service
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.MediaPlayer
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -30,18 +31,36 @@ class AndroidAudioPlaybackController(
             stopInternal()
             val audioFile = File.createTempFile("sprak-tts-", ".${fileExtension}", context.cacheDir)
             audioFile.writeBytes(audioBytes)
+            if (!audioFile.exists() || audioFile.length() <= 0L) {
+                throw IllegalStateException("Audio file write failed")
+            }
             currentAudioFile = audioFile
 
             val player = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                setVolume(1f, 1f)
                 setDataSource(audioFile.absolutePath)
                 setOnCompletionListener {
                     releasePlayer()
                     audioFile.delete()
                 }
+                setOnErrorListener { _, what, extra ->
+                    releasePlayer()
+                    audioFile.delete()
+                    throw IllegalStateException("Audio playback error ($what/$extra)")
+                }
                 prepare()
                 start()
             }
             mediaPlayer = player
+            if (!player.isPlaying) {
+                throw IllegalStateException("Audio playback did not start")
+            }
         }
     }
 

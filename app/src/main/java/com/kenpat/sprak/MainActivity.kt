@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
                             settingsViewModel.setMicrophonePermission(granted)
                         },
                         onAzureConfigSaved = settingsViewModel::updateAzureConfig,
+                        onDeveloperOptionsChanged = settingsViewModel::setDeveloperOptionsEnabled,
                         onBack = { showSettings = false }
                     )
                 } else {
@@ -109,7 +110,9 @@ class MainActivity : ComponentActivity() {
                         onClearTranscript = viewModel::clearTranscriptHistory,
                         onShareTranscript = {
                             shareTranscript(viewModel.transcriptExportText())
-                        }
+                        },
+                        onSpeakText = viewModel::speakText,
+                        showDeveloperOptions = settingsState.developerOptionsEnabled
                     )
                 }
             }

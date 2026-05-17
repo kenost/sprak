@@ -57,7 +57,8 @@ class DataStoreSettingsPersistence(
                             ?: AppLanguage.ENGLISH
                     ),
                     speakers = SpeakerListCodec.decode(prefs[Keys.speakers]),
-                    activeSpeakerId = prefs[Keys.activeSpeakerId] ?: SpeakerPresets.thaiA.id
+                    activeSpeakerId = prefs[Keys.activeSpeakerId] ?: SpeakerPresets.thaiA.id,
+                    developerOptionsEnabled = prefs[Keys.developerOptionsEnabled] ?: false
                 )
             }
             .first()
@@ -76,6 +77,7 @@ class DataStoreSettingsPersistence(
                 prefs[Keys.targetLanguage] = settings.languagePair.target.name
                 prefs[Keys.speakers] = SpeakerListCodec.encode(settings.speakers)
                 prefs[Keys.activeSpeakerId] = settings.activeSpeakerId
+                prefs[Keys.developerOptionsEnabled] = settings.developerOptionsEnabled
             }
         }
     }
@@ -91,6 +93,7 @@ class DataStoreSettingsPersistence(
         val targetLanguage = stringPreferencesKey("target_language")
         val speakers = stringPreferencesKey("speakers")
         val activeSpeakerId = stringPreferencesKey("active_speaker_id")
+        val developerOptionsEnabled = booleanPreferencesKey("developer_options_enabled")
     }
 
     companion object {
