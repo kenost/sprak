@@ -19,10 +19,14 @@ import com.kenpat.sprak.data.service.AndroidAudioPlaybackController
 import com.kenpat.sprak.data.service.AzureRestConversationService
 import com.kenpat.sprak.data.storage.DataStoreSettingsPersistence
 import com.kenpat.sprak.data.storage.room.RoomConversationHistoryRepository
+import com.kenpat.sprak.data.storage.room.RoomTranscriptArchiveRepository
 import com.kenpat.sprak.data.storage.room.SprakDatabase
 import com.kenpat.sprak.domain.ProcessConversationTurnUseCase
+import com.kenpat.sprak.ui.screens.ArchiveViewModel
 import com.kenpat.sprak.ui.screens.ConversationScreen
 import com.kenpat.sprak.ui.screens.ConversationViewModel
+import com.kenpat.sprak.ui.screens.TranscriptArchiveDetailScreen
+import com.kenpat.sprak.ui.screens.TranscriptArchiveListScreen
 import com.kenpat.sprak.ui.screens.settings.SettingsScreen
 import com.kenpat.sprak.ui.screens.settings.SettingsViewModel
 import com.kenpat.sprak.ui.theme.SprakTheme
@@ -31,14 +35,13 @@ import com.kenpat.sprak.ui.theme.SprakTheme
  * Main entry activity for the Språk app.
  *
  * It wires together the app-wide repositories, services, and view models,
- * then hosts either the conversation screen or the settings screen.
+ * then hosts the main conversation, archive, or settings screens.
  */
 class MainActivity : ComponentActivity() {
     private val database by lazy { SprakDatabase.getInstance(applicationContext) }
     private val settingsPersistence by lazy { DataStoreSettingsPersistence.fromContext(applicationContext) }
-    private val conversationHistoryRepository by lazy {
-        RoomConversationHistoryRepository(database.transcriptSegmentDao())
-    }
+    private val conversationHistoryRepository by lazy { RoomConversationHistoryRepository(database.transcriptSegmentDao()) }
+    private val transcriptArchiveRepository by lazy { RoomTranscriptArchiveRepository(database.transcriptArchiveDao()) }
     private val azureConfigRepository by lazy { SettingsBackedAzureConfigRepository(settingsPersistence) }
     private val audioCaptureController by lazy { AzureSpeechAudioCaptureController(azureConfigRepository) }
     private val audioPlaybackController by lazy { AndroidAudioPlaybackController(applicationContext) }
@@ -54,20 +57,22 @@ class MainActivity : ComponentActivity() {
             settingsPersistence = settingsPersistence
         )
     }
-    private val settingsViewModel by lazy {
-        SettingsViewModel(persistence = settingsPersistence)
-    }
+    private val settingsViewModel by lazy { SettingsViewModel(persistence = settingsPersistence) }
+    private val archiveViewModel by lazy { ArchiveViewModel(archiveRepository = transcriptArchiveRepository) }
 
     /**
-     * Creates the Compose UI and binds the top-level navigation between
-     * conversation and settings screens.
+     * Creates the Compose UI and binds the top-level navigation between the
+     * conversation, archive, and settings screens.
      */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             val state by viewModel.uiState.collectAsState()
             val settingsState by settingsViewModel.uiState.collectAsState()
+            val archives by archiveViewModel.archives.collectAsState()
             var showSettings by remember { mutableStateOf(false) }
+            var showArchive by remember { mutableStateOf(false) }
+            var openArchiveId by remember { mutableStateOf<String?>(null) }
             val microphonePermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestPermission()
             ) { granted ->
@@ -84,54 +89,78 @@ class MainActivity : ComponentActivity() {
             }
 
             SprakTheme {
-                if (showSettings) {
-                    SettingsScreen(
-                        state = settingsState,
-                        onPermissionResult = { granted ->
-                            viewModel.syncMicrophonePermission(granted)
-                            settingsViewModel.setMicrophonePermission(granted)
-                        },
-                        onAzureConfigSaved = settingsViewModel::updateAzureConfig,
-                        onDeveloperOptionsChanged = settingsViewModel::setDeveloperOptionsEnabled,
-                        onBack = { showSettings = false }
-                    )
-                } else {
-                    ConversationScreen(
-                        state = state,
-                        onToggleListening = viewModel::onToggleListening,
-                        onSpeakerSelected = viewModel::onSpeakerSelected,
-                        onOutputModeChanged = viewModel::onOutputModeChanged,
-                        onSourceLanguageChanged = viewModel::onSourceLanguageChanged,
-                        onTargetLanguageChanged = viewModel::onTargetLanguageChanged,
-                        onPushToTalkStart = viewModel::onPushToTalkStart,
-                        onPushToTalkStop = viewModel::onPushToTalkStop,
-                        onOpenSettings = { showSettings = true },
-                        onRequestMicrophonePermission = {
-                            microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        },
-                        onOpenCreateSpeaker = viewModel::openCreateSpeaker,
-                        onOpenEditSpeaker = viewModel::openEditSpeaker,
-                        onDeleteSpeaker = viewModel::deleteSelectedSpeaker,
-                        onUpdateSpeakerDraft = viewModel::updateSpeakerDraft,
-                        onDismissSpeakerEditor = viewModel::dismissSpeakerEditor,
-                        onSaveSpeakerDraft = viewModel::saveSpeakerDraft,
-                        onSimulateTranscriptPartial = viewModel::simulateTranscriptPartial,
-                        onSubmitDemoTurn = viewModel::submitDemoTurn,
-                        onClearTranscript = viewModel::clearTranscriptHistory,
-                        onShareTranscript = {
-                            shareTranscript(viewModel.transcriptExportText())
-                        },
-                        onSpeakText = viewModel::speakText,
-                        showDeveloperOptions = settingsState.developerOptionsEnabled
-                    )
+                when {
+                    showArchive && openArchiveId == null -> {
+                        TranscriptArchiveListScreen(
+                            archives = archives,
+                            onBack = { showArchive = false },
+                            onOpenArchive = { openArchiveId = it }
+                        )
+                    }
+                    openArchiveId != null -> {
+                        val archive = archives.firstOrNull { it.id == openArchiveId }
+                        if (archive != null) {
+                            TranscriptArchiveDetailScreen(
+                                archive = archive,
+                                onBack = { openArchiveId = null },
+                                onSpeakText = viewModel::speakText
+                            )
+                        } else {
+                            openArchiveId = null
+                        }
+                    }
+                    showSettings -> {
+                        SettingsScreen(
+                            state = settingsState,
+                            onPermissionResult = { granted ->
+                                viewModel.syncMicrophonePermission(granted)
+                                settingsViewModel.setMicrophonePermission(granted)
+                            },
+                            onAzureConfigSaved = settingsViewModel::updateAzureConfig,
+                            onDeveloperOptionsChanged = settingsViewModel::setDeveloperOptionsEnabled,
+                            onBack = { showSettings = false }
+                        )
+                    }
+                    else -> {
+                        ConversationScreen(
+                            state = state,
+                            onToggleListening = viewModel::onToggleListening,
+                            onSpeakerSelected = viewModel::onSpeakerSelected,
+                            onOutputModeChanged = viewModel::onOutputModeChanged,
+                            onSourceLanguageChanged = viewModel::onSourceLanguageChanged,
+                            onTargetLanguageChanged = viewModel::onTargetLanguageChanged,
+                            onPushToTalkStart = viewModel::onPushToTalkStart,
+                            onPushToTalkStop = viewModel::onPushToTalkStop,
+                            onOpenArchive = { showArchive = true },
+                            onOpenSettings = { showSettings = true },
+                            onRequestMicrophonePermission = {
+                                microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            },
+                            onOpenCreateSpeaker = viewModel::openCreateSpeaker,
+                            onOpenEditSpeaker = viewModel::openEditSpeaker,
+                            onDeleteSpeaker = viewModel::deleteSelectedSpeaker,
+                            onUpdateSpeakerDraft = viewModel::updateSpeakerDraft,
+                            onDismissSpeakerEditor = viewModel::dismissSpeakerEditor,
+                            onSaveSpeakerDraft = viewModel::saveSpeakerDraft,
+                            onSimulateTranscriptPartial = viewModel::simulateTranscriptPartial,
+                            onSubmitDemoTurn = viewModel::submitDemoTurn,
+                            onArchiveTranscript = {
+                                archiveViewModel.archiveTranscript(state.segments, state.languagePair) {
+                                    viewModel.clearTranscriptHistory()
+                                }
+                            },
+                            onClearTranscript = viewModel::clearTranscriptHistory,
+                            onShareTranscript = { shareTranscript(viewModel.transcriptExportText()) },
+                            onSpeakText = viewModel::speakText,
+                            showDeveloperOptions = settingsState.developerOptionsEnabled
+                        )
+                    }
                 }
             }
         }
     }
 
-    /**
-     * Starts a system share intent for the exported transcript text.
-     */
+    /** Starts a system share intent for the exported transcript text. */
     private fun shareTranscript(text: String) {
         if (text.isBlank()) return
 

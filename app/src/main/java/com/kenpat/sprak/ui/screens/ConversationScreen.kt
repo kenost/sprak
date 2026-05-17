@@ -64,6 +64,7 @@ fun ConversationScreen(
     onTargetLanguageChanged: (AppLanguage) -> Unit,
     onPushToTalkStart: () -> Unit,
     onPushToTalkStop: () -> Unit,
+    onOpenArchive: () -> Unit,
     onOpenSettings: () -> Unit,
     onRequestMicrophonePermission: () -> Unit,
     onOpenCreateSpeaker: () -> Unit,
@@ -74,6 +75,7 @@ fun ConversationScreen(
     onSaveSpeakerDraft: () -> Unit,
     onSimulateTranscriptPartial: (String) -> Unit,
     onSubmitDemoTurn: (String) -> Unit,
+    onArchiveTranscript: () -> Unit,
     onClearTranscript: () -> Unit,
     onShareTranscript: () -> Unit,
     onSpeakText: (String, AppLanguage) -> Unit,
@@ -91,8 +93,11 @@ fun ConversationScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = onOpenArchive) { Text("Archive") }
+                    TextButton(onClick = onOpenSettings) { Text("Settings") }
+                }
                 Text("Språk", style = MaterialTheme.typography.headlineMedium)
-                TextButton(onClick = onOpenSettings) { Text("Settings") }
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("${state.languagePair.source.label} → ${state.languagePair.target.label}")
@@ -235,6 +240,10 @@ fun ConversationScreen(
                 Text("Transcript", style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(
+                        onClick = onArchiveTranscript,
+                        enabled = state.segments.isNotEmpty()
+                    ) { Text("Archive") }
+                    TextButton(
                         onClick = onShareTranscript,
                         enabled = state.segments.isNotEmpty()
                     ) { Text("Share") }
@@ -335,7 +344,7 @@ private fun LanguageDropdown(
 
 /** Renders a single translated transcript segment with playback actions. */
 @Composable
-private fun SegmentCard(
+fun SegmentCard(
     segment: TranscriptSegment,
     onSpeakSource: () -> Unit,
     onSpeakTranslated: () -> Unit
