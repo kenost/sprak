@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/** State exposed to the settings screen. */
 data class SettingsUiState(
     val azureConfig: AzureConfig = AzureConfig(),
     val isAzureConfigured: Boolean = false,
@@ -20,18 +21,24 @@ data class SettingsUiState(
     val saveStatusMessage: String = ""
 )
 
+/**
+ * Coordinates persisted settings for Azure configuration, permissions, and
+ * developer options.
+ */
 class SettingsViewModel(
     private val persistence: SettingsPersistence = InMemorySettingsPersistence()
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
+    /** Loads the persisted settings into the screen state. */
     init {
         viewModelScope.launch {
             _uiState.value = persistence.load().toUiState()
         }
     }
 
+    /** Persists microphone permission changes. */
     fun setMicrophonePermission(granted: Boolean) {
         val next = _uiState.value.copy(
             microphonePermissionGranted = granted,
@@ -44,6 +51,7 @@ class SettingsViewModel(
         }
     }
 
+    /** Persists the Azure configuration fields. */
     fun updateAzureConfig(config: AzureConfig) {
         val next = _uiState.value.copy(
             azureConfig = config,
@@ -58,6 +66,7 @@ class SettingsViewModel(
         }
     }
 
+    /** Persists the developer-options toggle. */
     fun setDeveloperOptionsEnabled(enabled: Boolean) {
         val next = _uiState.value.copy(
             developerOptionsEnabled = enabled,

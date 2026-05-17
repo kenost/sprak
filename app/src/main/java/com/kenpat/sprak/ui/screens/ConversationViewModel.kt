@@ -34,6 +34,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 
+/**
+ * Coordinates conversation UI state, persistence, audio capture, and turn processing.
+ */
 class ConversationViewModel(
     private val stateMachine: ConversationStateMachine = ConversationStateMachine(),
     private val processTurnUseCase: ProcessConversationTurnUseCase = ProcessConversationTurnUseCase(
@@ -62,6 +65,10 @@ class ConversationViewModel(
     private val _uiState = MutableStateFlow(ConversationUiState())
     val uiState: StateFlow<ConversationUiState> = _uiState.asStateFlow()
 
+    /**
+     * Loads persisted settings and history so the screen starts from the last
+     * known good state.
+     */
     init {
         viewModelScope.launch {
             val settings = settingsPersistence.load()
@@ -87,6 +94,7 @@ class ConversationViewModel(
         }
     }
 
+    /** Keeps microphone permission state in sync with the UI and persistence. */
     fun syncMicrophonePermission(granted: Boolean) {
         if (!granted) {
             audioCaptureController.stopCapture(SessionMode.LISTEN)
@@ -96,6 +104,7 @@ class ConversationViewModel(
         persistCurrentSettings()
     }
 
+    /** Updates whether Azure services are available for live capture and playback. */
     fun syncAzureConfigReady(isReady: Boolean) {
         if (!isReady) {
             audioCaptureController.stopCapture(SessionMode.LISTEN)
@@ -115,6 +124,7 @@ class ConversationViewModel(
         )
     }
 
+    /** Starts or stops the listen mode. */
     fun onToggleListening() {
         if (!_uiState.value.azureConfigReady) {
             _uiState.value = _uiState.value.copy(statusMessage = "Azure configuration required")
@@ -129,26 +139,31 @@ class ConversationViewModel(
         }
     }
 
+    /** Selects the active speaker and persists the choice. */
     fun onSpeakerSelected(speaker: SpeakerTag) {
         _uiState.value = stateMachine.selectSpeaker(_uiState.value, speaker)
         persistCurrentSettings()
     }
 
+    /** Changes the transcript output mode. */
     fun onOutputModeChanged(outputMode: OutputMode) {
         _uiState.value = stateMachine.setOutputMode(_uiState.value, outputMode)
         persistCurrentSettings()
     }
 
+    /** Changes the source language for conversation turns. */
     fun onSourceLanguageChanged(language: AppLanguage) {
         _uiState.value = stateMachine.setLanguagePair(_uiState.value, source = language)
         persistCurrentSettings()
     }
 
+    /** Changes the target language for conversation turns. */
     fun onTargetLanguageChanged(language: AppLanguage) {
         _uiState.value = stateMachine.setLanguagePair(_uiState.value, target = language)
         persistCurrentSettings()
     }
 
+    /** Starts push-to-talk capture if the app is ready. */
     fun onPushToTalkStart() {
         if (!_uiState.value.azureConfigReady) {
             _uiState.value = _uiState.value.copy(statusMessage = "Azure configuration required")
@@ -160,19 +175,23 @@ class ConversationViewModel(
         }
     }
 
+    /** Stops push-to-talk capture. */
     fun onPushToTalkStop() {
         _uiState.value = stateMachine.stopPushToTalk(_uiState.value)
         audioCaptureController.stopCapture(SessionMode.SPEAK)
     }
 
+    /** Opens the speaker editor to create a new custom speaker. */
     fun openCreateSpeaker() {
         _uiState.value = stateMachine.openCreateSpeaker(_uiState.value)
     }
 
+    /** Opens the speaker editor for the active speaker. */
     fun openEditSpeaker() {
         _uiState.value = stateMachine.openEditSpeaker(_uiState.value, _uiState.value.activeSpeaker)
     }
 
+    /** Deletes the active custom speaker and falls back to a preset speaker. */
     fun deleteSelectedSpeaker() {
         val current = _uiState.value
         if (current.activeSpeaker.role != SpeakerRole.CUSTOM) {
@@ -192,14 +211,17 @@ class ConversationViewModel(
         persistCurrentSettings()
     }
 
+    /** Updates the in-progress speaker label in the editor. */
     fun updateSpeakerDraft(label: String) {
         _uiState.value = stateMachine.updateSpeakerDraft(_uiState.value, label)
     }
 
+    /** Closes the speaker editor without saving changes. */
     fun dismissSpeakerEditor() {
         _uiState.value = stateMachine.dismissSpeakerEditor(_uiState.value)
     }
 
+    /** Saves the speaker editor draft into the active speaker list. */
     fun saveSpeakerDraft() {
         val current = _uiState.value
         val draft = current.speakerEditor ?: return
@@ -245,6 +267,7 @@ class ConversationViewModel(
         persistCurrentSettings(updatedState)
     }
 
+    /** Injects a partial transcript for the developer simulator. */
     fun simulateTranscriptPartial(text: String) {
         val current = _uiState.value
         val speaker = if (current.mode == SessionMode.SPEAK) SpeakerPresets.me else current.activeSpeaker
@@ -257,6 +280,7 @@ class ConversationViewModel(
         )
     }
 
+    /** Submits a completed transcript turn from either live capture or the simulator. */
     fun submitDemoTurn(text: String) {
         val current = _uiState.value
         if (text.isBlank()) return
@@ -270,6 +294,7 @@ class ConversationViewModel(
         processFinalTranscript(speaker, sourceLanguage, targetLanguage, text)
     }
 
+    /** Routes text playback through the normal conversation turn pipeline. */
     fun speakText(text: String, language: AppLanguage) {
         if (text.isBlank()) return
         viewModelScope.launch {
@@ -300,6 +325,7 @@ class ConversationViewModel(
         }
     }
 
+    /** Clears the saved transcript history from memory and storage. */
     fun clearTranscriptHistory() {
         _uiState.value = _uiState.value.copy(
             segments = emptyList(),
@@ -311,6 +337,7 @@ class ConversationViewModel(
         }
     }
 
+    /** Serializes the current transcript history for share/export. */
     fun transcriptExportText(): String {
         val segments = _uiState.value.segments
         if (segments.isEmpty()) return ""

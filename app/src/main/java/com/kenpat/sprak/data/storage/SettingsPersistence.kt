@@ -13,6 +13,9 @@ import com.kenpat.sprak.data.model.SpeakerRole
 import com.kenpat.sprak.data.model.SpeakerTag
 import java.util.Base64
 
+/**
+ * Serialized settings snapshot shared by the app's persistence backends.
+ */
 data class PersistedSettings(
     val azureConfig: AzureConfig = AzureConfig(),
     val microphonePermissionGranted: Boolean = false,
@@ -23,11 +26,15 @@ data class PersistedSettings(
     val developerOptionsEnabled: Boolean = false
 )
 
+/**
+ * Abstraction for loading and storing the app's persisted settings.
+ */
 interface SettingsPersistence {
     fun load(): PersistedSettings
     fun save(settings: PersistedSettings)
 }
 
+/** Lightweight in-memory settings store used for tests and previews. */
 class InMemorySettingsPersistence(
     initial: PersistedSettings = PersistedSettings()
 ) : SettingsPersistence {
@@ -40,6 +47,7 @@ class InMemorySettingsPersistence(
     }
 }
 
+/** SharedPreferences-backed settings store for older Android persistence paths. */
 class AndroidSettingsPersistence(
     context: Context,
     private val defaultsRepository: AzureConfigRepository = BuildConfigAzureConfigRepository()
@@ -115,6 +123,7 @@ class AndroidSettingsPersistence(
     }
 }
 
+/** Encodes and decodes speaker lists for persistence. */
 object SpeakerListCodec {
     fun encode(speakers: List<SpeakerTag>): String {
         return speakers.joinToString("\n") { speaker ->

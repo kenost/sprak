@@ -49,6 +49,10 @@ import com.kenpat.sprak.data.model.OutputMode
 import com.kenpat.sprak.data.model.SpeakerRole
 import com.kenpat.sprak.data.model.TranscriptSegment
 
+/**
+ * Main conversation screen for listening, push-to-talk, transcript review,
+ * and speaker management.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ConversationScreen(
@@ -286,6 +290,7 @@ fun ConversationScreen(
     }
 }
 
+/** Dropdown used to pick the source or target language. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LanguageDropdown(
@@ -328,6 +333,7 @@ private fun LanguageDropdown(
     }
 }
 
+/** Renders a single translated transcript segment with playback actions. */
 @Composable
 private fun SegmentCard(
     segment: TranscriptSegment,

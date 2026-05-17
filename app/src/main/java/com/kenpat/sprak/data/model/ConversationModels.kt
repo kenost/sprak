@@ -2,6 +2,7 @@ package com.kenpat.sprak.data.model
 
 import java.util.UUID
 
+/** Supported UI and speech languages. */
 enum class AppLanguage(val label: String) {
     THAI("Thai"),
     ENGLISH("English"),
@@ -9,22 +10,29 @@ enum class AppLanguage(val label: String) {
     SWEDISH("Swedish")
 }
 
+/** Speaker categories used to seed the default speaker list. */
 enum class SpeakerRole { ME, THAI_A, THAI_B, CUSTOM }
 
+/** Distinguishes live listening from push-to-talk capture. */
 enum class SessionMode { LISTEN, SPEAK }
 
+/** Progress state for a transcript segment. */
 enum class TranscriptStatus { PARTIAL, PROCESSING, FINAL, FAILED }
 
+/** Controls whether translated results are spoken aloud. */
 enum class OutputMode { TEXT_ONLY, TEXT_AND_SPEECH }
 
+/** Indicates whether the speaker editor is creating or editing a speaker. */
 enum class SpeakerEditorMode { CREATE, EDIT }
 
+/** Identifies a speaker chip shown in the conversation screen. */
 data class SpeakerTag(
     val id: String,
     val label: String,
     val role: SpeakerRole
 )
 
+/** A finalized transcript row with source text, translation, and metadata. */
 data class TranscriptSegment(
     val id: String,
     val speaker: SpeakerTag,
@@ -37,6 +45,7 @@ data class TranscriptSegment(
     val audioAvailable: Boolean = false
 )
 
+/** In-progress transcript shown while capture is still running. */
 data class LiveTranscript(
     val speaker: SpeakerTag,
     val sessionMode: SessionMode,
@@ -46,6 +55,7 @@ data class LiveTranscript(
     val status: TranscriptStatus
 )
 
+/** UI state for the add/edit speaker dialog. */
 data class SpeakerEditorState(
     val mode: SpeakerEditorMode,
     val speakerId: String? = null,
@@ -53,11 +63,13 @@ data class SpeakerEditorState(
     val isVisible: Boolean = false
 )
 
+/** Source and target language pair used for conversation turns. */
 data class LanguagePair(
     val source: AppLanguage,
     val target: AppLanguage
 )
 
+/** Complete UI state for the conversation screen. */
 data class ConversationUiState(
     val mode: SessionMode = SessionMode.LISTEN,
     val languagePair: LanguagePair = LanguagePair(AppLanguage.THAI, AppLanguage.ENGLISH),
@@ -74,6 +86,7 @@ data class ConversationUiState(
     val statusMessage: String = "Ready"
 )
 
+/** Built-in speaker presets and helpers for custom speaker creation. */
 object SpeakerPresets {
     val me = SpeakerTag("me", "Me", SpeakerRole.ME)
     val thaiA = SpeakerTag("thai_a", "Thai A", SpeakerRole.THAI_A)

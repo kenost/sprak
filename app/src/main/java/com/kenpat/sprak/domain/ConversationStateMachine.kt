@@ -11,7 +11,13 @@ import com.kenpat.sprak.data.model.SpeakerEditorState
 import com.kenpat.sprak.data.model.SpeakerTag
 import com.kenpat.sprak.data.model.TranscriptStatus
 
+/**
+ * Pure UI/state transition logic for the conversation screen.
+ *
+ * Keeps the view model focused on orchestration, persistence, and I/O.
+ */
 class ConversationStateMachine {
+    /** Updates UI state after microphone permission changes. */
     fun updateMicrophonePermission(
         state: ConversationUiState,
         granted: Boolean
@@ -29,6 +35,7 @@ class ConversationStateMachine {
         )
     }
 
+    /** Toggles the listening mode on or off. */
     fun toggleListening(state: ConversationUiState): ConversationUiState {
         if (!state.microphonePermissionGranted) {
             return state.copy(statusMessage = "Microphone permission required")
@@ -44,6 +51,7 @@ class ConversationStateMachine {
         )
     }
 
+    /** Selects the active speaker and updates the visible status text. */
     fun selectSpeaker(state: ConversationUiState, speaker: SpeakerTag): ConversationUiState {
         return state.copy(
             activeSpeaker = speaker,
@@ -52,10 +60,12 @@ class ConversationStateMachine {
         )
     }
 
+    /** Sets the current output mode. */
     fun setOutputMode(state: ConversationUiState, outputMode: OutputMode): ConversationUiState {
         return state.copy(outputMode = outputMode)
     }
 
+    /** Updates the source/target language pair. */
     fun setLanguagePair(
         state: ConversationUiState,
         source: AppLanguage = state.languagePair.source,
@@ -72,6 +82,7 @@ class ConversationStateMachine {
         )
     }
 
+    /** Enters push-to-talk recording mode. */
     fun startPushToTalk(state: ConversationUiState): ConversationUiState {
         if (!state.microphonePermissionGranted) {
             return state.copy(statusMessage = "Microphone permission required")
@@ -86,6 +97,7 @@ class ConversationStateMachine {
         )
     }
 
+    /** Leaves push-to-talk recording mode. */
     fun stopPushToTalk(state: ConversationUiState): ConversationUiState {
         return state.copy(
             isSpeaking = false,
@@ -97,6 +109,7 @@ class ConversationStateMachine {
         )
     }
 
+    /** Stores the current live transcript fragment for the active mode. */
     fun upsertLiveTranscript(
         state: ConversationUiState,
         mode: SessionMode,
@@ -127,8 +140,10 @@ class ConversationStateMachine {
         )
     }
 
+    /** Clears any in-progress live transcript. */
     fun clearLiveTranscript(state: ConversationUiState): ConversationUiState = state.copy(liveTranscript = null)
 
+    /** Opens the speaker editor in create mode. */
     fun openCreateSpeaker(state: ConversationUiState): ConversationUiState = state.copy(
         speakerEditor = SpeakerEditorState(
             mode = SpeakerEditorMode.CREATE,
@@ -137,6 +152,7 @@ class ConversationStateMachine {
         statusMessage = "Create speaker"
     )
 
+    /** Opens the speaker editor for the selected speaker. */
     fun openEditSpeaker(state: ConversationUiState, speaker: SpeakerTag): ConversationUiState = state.copy(
         speakerEditor = SpeakerEditorState(
             mode = SpeakerEditorMode.EDIT,
@@ -147,10 +163,12 @@ class ConversationStateMachine {
         statusMessage = "Edit ${speaker.label}"
     )
 
+    /** Updates the draft speaker name while editing. */
     fun updateSpeakerDraft(state: ConversationUiState, label: String): ConversationUiState = state.copy(
         speakerEditor = state.speakerEditor?.copy(label = label)
     )
 
+    /** Closes the speaker editor and restores the normal status text. */
     fun dismissSpeakerEditor(state: ConversationUiState): ConversationUiState = state.copy(
         speakerEditor = null,
         statusMessage = if (state.isListening) "Listening for ${state.activeSpeaker.label}" else "Ready"

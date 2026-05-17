@@ -8,17 +8,27 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
+/**
+ * Abstracts audio output for synthesized speech so the app can swap playback
+ * implementations without changing the conversation logic.
+ */
 interface AudioPlaybackController {
     suspend fun play(audioBytes: ByteArray, fileExtension: String = "mp3")
     suspend fun stop()
 }
 
+/**
+ * No-op playback implementation used in tests and preview-like contexts.
+ */
 class NoOpAudioPlaybackController : AudioPlaybackController {
     override suspend fun play(audioBytes: ByteArray, fileExtension: String) = Unit
 
     override suspend fun stop() = Unit
 }
 
+/**
+ * Android MediaPlayer-backed playback controller for synthesized speech.
+ */
 class AndroidAudioPlaybackController(
     private val context: Context,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO
@@ -26,6 +36,10 @@ class AndroidAudioPlaybackController(
     private var mediaPlayer: MediaPlayer? = null
     private var currentAudioFile: File? = null
 
+    /**
+     * Writes the synthesized bytes to a temporary file and plays them through
+     * Android's media stack.
+     */
     override suspend fun play(audioBytes: ByteArray, fileExtension: String) {
         withContext(dispatcher) {
             stopInternal()
@@ -64,6 +78,9 @@ class AndroidAudioPlaybackController(
         }
     }
 
+    /**
+     * Stops any active playback and releases temporary audio resources.
+     */
     override suspend fun stop() {
         withContext(dispatcher) {
             stopInternal()

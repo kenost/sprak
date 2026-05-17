@@ -9,10 +9,17 @@ import com.kenpat.sprak.data.service.NoOpAudioPlaybackController
 import com.kenpat.sprak.data.service.TranslationRequest
 import java.util.UUID
 
+/**
+ * Executes one translated conversation turn and optionally synthesizes audio
+ * for the translated result.
+ */
 class ProcessConversationTurnUseCase(
     private val service: AzureConversationService,
     private val audioPlaybackController: AudioPlaybackController = NoOpAudioPlaybackController()
 ) {
+    /**
+     * Translates the input text and, when requested, plays back synthesized speech.
+     */
     suspend fun execute(
         speaker: SpeakerTag,
         sourceText: String,

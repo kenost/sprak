@@ -27,6 +27,12 @@ import com.kenpat.sprak.ui.screens.settings.SettingsScreen
 import com.kenpat.sprak.ui.screens.settings.SettingsViewModel
 import com.kenpat.sprak.ui.theme.SprakTheme
 
+/**
+ * Main entry activity for the Språk app.
+ *
+ * It wires together the app-wide repositories, services, and view models,
+ * then hosts either the conversation screen or the settings screen.
+ */
 class MainActivity : ComponentActivity() {
     private val database by lazy { SprakDatabase.getInstance(applicationContext) }
     private val settingsPersistence by lazy { DataStoreSettingsPersistence.fromContext(applicationContext) }
@@ -52,6 +58,10 @@ class MainActivity : ComponentActivity() {
         SettingsViewModel(persistence = settingsPersistence)
     }
 
+    /**
+     * Creates the Compose UI and binds the top-level navigation between
+     * conversation and settings screens.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -119,6 +129,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Starts a system share intent for the exported transcript text.
+     */
     private fun shareTranscript(text: String) {
         if (text.isBlank()) return
 

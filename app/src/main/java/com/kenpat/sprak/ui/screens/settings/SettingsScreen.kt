@@ -29,6 +29,9 @@ import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import com.kenpat.sprak.data.config.AzureConfig
 
+/**
+ * Settings screen for Azure credentials, permissions, and developer options.
+ */
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun SettingsScreen(

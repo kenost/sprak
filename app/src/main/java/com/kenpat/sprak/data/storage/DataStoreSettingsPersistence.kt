@@ -23,10 +23,14 @@ import java.io.IOException
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "sprak_settings")
 
+/**
+ * DataStore-backed settings store used on device so app preferences survive restarts.
+ */
 class DataStoreSettingsPersistence(
     private val dataStore: DataStore<Preferences>,
     private val defaultsRepository: AzureConfigRepository = BuildConfigAzureConfigRepository()
 ) : SettingsPersistence {
+    /** Loads the persisted settings snapshot from DataStore. */
     override fun load(): PersistedSettings = runBlocking {
         dataStore.data
             .catch { error ->
@@ -64,6 +68,7 @@ class DataStoreSettingsPersistence(
             .first()
     }
 
+    /** Writes the full settings snapshot back to DataStore. */
     override fun save(settings: PersistedSettings) {
         runBlocking {
             dataStore.edit { prefs ->
