@@ -1,14 +1,19 @@
 # Local Changeset / Push Handoff
 
-This file summarizes the local Språk work that is committed in this branch but not yet pushed to `origin/main`.
+This file summarizes Språk's local push state and the small helper/docs/test work that has landed on `main`.
 
-## Local commit stack
+## Current branch state
+
+- `main` is currently aligned with `origin/main` as of the latest local check (`git rev-list --left-right --count origin/main...HEAD` returned `0 0`).
+- No local push is pending right now. If new local commits are added during a spike, verify and get Ken's confirmation before pushing.
+
+## Recent commit stack
 
 - `b6fd9d3` Add initial Android translator app
 - `0116e51` Add speaker deletion controls
 - `a19d836` Update local changes before pushing
-
-The branch is currently ahead of `origin/main`; do not push without Ken's confirmation.
+- `e385394` Persist failed transcript rows
+- `b01bc17` Fix main screen layout
 
 ## Conversation UX
 
@@ -56,9 +61,11 @@ scripts/verify-local.sh
 ./gradle-8.9/bin/gradle :app:testDebugUnitTest --no-daemon
 ```
 
+Device/emulator validation remains blocked unless an authorized Android target is connected.
+
 ## Remaining external validation
 
-Device/emulator validation is still pending. When a target is connected and authorized, run:
+When a target is connected and authorized, run:
 
 ```bash
 scripts/device-test-preflight.sh

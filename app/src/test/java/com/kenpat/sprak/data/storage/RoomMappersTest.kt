@@ -2,6 +2,8 @@ package com.kenpat.sprak.data.storage
 
 import com.kenpat.sprak.data.model.AppLanguage
 import com.kenpat.sprak.data.model.SpeakerPresets
+import com.kenpat.sprak.data.model.SpeakerRole
+import com.kenpat.sprak.data.model.SpeakerTag
 import com.kenpat.sprak.data.model.TranscriptSegment
 import com.kenpat.sprak.data.model.TranscriptStatus
 import com.kenpat.sprak.data.storage.room.toEntity
@@ -11,7 +13,7 @@ import org.junit.Test
 
 class RoomMappersTest {
     @Test
-    fun transcriptSegment_roundTripsThroughEntityMapping() {
+    fun finalTranscriptSegment_roundTripsThroughEntityMapping() {
         val segment = TranscriptSegment(
             id = "seg-1",
             speaker = SpeakerPresets.thaiA,
@@ -22,6 +24,29 @@ class RoomMappersTest {
             status = TranscriptStatus.FINAL,
             timestampMillis = 42L,
             audioAvailable = true
+        )
+
+        val restored = segment.toEntity().toModel()
+
+        assertEquals(segment, restored)
+    }
+
+    @Test
+    fun failedCustomSpeakerTranscriptSegment_roundTripsThroughEntityMapping() {
+        val segment = TranscriptSegment(
+            id = "seg-failed",
+            speaker = SpeakerTag(
+                id = "custom-guide",
+                label = "Guide",
+                role = SpeakerRole.CUSTOM
+            ),
+            sourceLanguage = AppLanguage.FINNISH,
+            targetLanguage = AppLanguage.SWEDISH,
+            sourceText = "Hei",
+            translatedText = "Translation failed: network unavailable",
+            status = TranscriptStatus.FAILED,
+            timestampMillis = 123L,
+            audioAvailable = false
         )
 
         val restored = segment.toEntity().toModel()
