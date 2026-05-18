@@ -87,7 +87,32 @@ private fun String.escapeArchiveField(): String {
 }
 
 private fun String.unescapeArchiveField(): String {
-    return replace("\\u001E", RECORD_SEPARATOR)
-        .replace("\\u001F", FIELD_SEPARATOR)
-        .replace("\\\\", "\\")
+    val restored = StringBuilder(length)
+    var index = 0
+    while (index < length) {
+        if (this[index] == '\\' && index + 1 < length) {
+            when {
+                this[index + 1] == '\\' -> {
+                    restored.append('\\')
+                    index += 2
+                }
+                startsWith("\\u001E", startIndex = index) -> {
+                    restored.append(RECORD_SEPARATOR)
+                    index += 6
+                }
+                startsWith("\\u001F", startIndex = index) -> {
+                    restored.append(FIELD_SEPARATOR)
+                    index += 6
+                }
+                else -> {
+                    restored.append(this[index])
+                    index += 1
+                }
+            }
+        } else {
+            restored.append(this[index])
+            index += 1
+        }
+    }
+    return restored.toString()
 }

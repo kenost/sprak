@@ -4,8 +4,8 @@ This file summarizes Språk's local push state and the small helper/docs/test wo
 
 ## Current branch state
 
-- `main` is currently aligned with `origin/main` as of the latest local check (`git rev-list --left-right --count origin/main...HEAD` returned `0 0`).
-- No local push is pending right now. If new local commits are added during a spike, verify and get Ken's confirmation before pushing.
+- `main` is currently ahead of `origin/main` by 1 local commit as of the latest local check (`git rev-list --left-right --count origin/main...HEAD` returned `0 1`).
+- Local push is pending for the latest `Harden transcript archive escaping` commit; get Ken's confirmation before pushing.
 
 ## Recent commit stack
 
@@ -14,6 +14,11 @@ This file summarizes Språk's local push state and the small helper/docs/test wo
 - `a19d836` Update local changes before pushing
 - `e385394` Persist failed transcript rows
 - `b01bc17` Fix main screen layout
+- `9019da7` Cover failed transcript room mapping
+- `ef283a1` Working version 1
+- `f731769` Add code comments to significant Språk classes
+- `915c56f` Add transcript archive functionality
+- latest local commit: Harden transcript archive escaping
 
 ## Conversation UX
 
@@ -31,6 +36,7 @@ This file summarizes Språk's local push state and the small helper/docs/test wo
 - Failures become persisted failed transcript rows.
 - Transcript history can be cleared from UI and persistence.
 - Transcript history can be shared/exported through Android text sharing.
+- Transcript archives preserve escaped separators/backslashes in stored segment fields.
 
 ## Azure/settings UX
 

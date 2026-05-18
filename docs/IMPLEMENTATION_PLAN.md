@@ -20,7 +20,7 @@
 - Clear transcript action that removes in-memory and persisted history
 - Share/export transcript action using Android text sharing
 - Audio availability now reflects whether TTS actually returned playable bytes
-- Unit tests for state machine, view model behavior, settings, persistence, language-pair changes, config readiness, missing Azure field reporting, permission/config revocation, persisted speakers, speaker deletion, duplicate speaker names, transcript processing rows, transcript clearing, transcript export formatting, TTS audio availability, and audio-capture handoff
+- Unit tests for state machine, view model behavior, settings, persistence, language-pair changes, config readiness, missing Azure field reporting, permission/config revocation, persisted speakers, speaker deletion, duplicate speaker names, transcript processing rows, transcript clearing, transcript export formatting, TTS audio availability, audio-capture handoff, and transcript archive escaping
 
 ## Still to implement next
 - Execute `docs/DEVICE_TEST_PLAN.md` on Android hardware/emulator
