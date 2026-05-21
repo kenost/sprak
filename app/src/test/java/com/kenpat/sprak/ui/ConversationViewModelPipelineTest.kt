@@ -62,7 +62,7 @@ class ConversationViewModelPipelineTest {
 
         assertEquals(1, vm.uiState.value.segments.size)
         assertEquals(TranscriptStatus.FINAL, vm.uiState.value.segments.first().status)
-        assertEquals("[stub:english] Hello", vm.uiState.value.segments.first().translatedText)
+        assertEquals("[stub:en] Hello", vm.uiState.value.segments.first().translatedText)
         assertNull(vm.uiState.value.liveTranscript)
         assertEquals(1, historyRepository.loadHistory().size)
     }
@@ -84,7 +84,7 @@ class ConversationViewModelPipelineTest {
         advanceUntilIdle()
 
         assertEquals(SpeakerPresets.me, vm.uiState.value.segments.first().speaker)
-        assertEquals("[stub:thai] Hello", vm.uiState.value.segments.first().translatedText)
+        assertEquals("[stub:th] Hello", vm.uiState.value.segments.first().translatedText)
     }
 
     @Test
@@ -102,7 +102,7 @@ class ConversationViewModelPipelineTest {
 
         assertEquals(1, vm.uiState.value.segments.size)
         assertEquals(SessionMode.LISTEN, audioCapture.lastStartedMode)
-        assertEquals("[stub:english] สวัสดี", vm.uiState.value.segments.first().translatedText)
+        assertEquals("[stub:en] สวัสดี", vm.uiState.value.segments.first().translatedText)
     }
 
     @Test
@@ -166,7 +166,7 @@ class ConversationViewModelPipelineTest {
         advanceUntilIdle()
 
         assertEquals(AppLanguage.SWEDISH, vm.uiState.value.languagePair.target)
-        assertEquals("[stub:swedish] สวัสดี", vm.uiState.value.segments.first().translatedText)
+        assertEquals("[stub:sv] สวัสดี", vm.uiState.value.segments.first().translatedText)
     }
 
     @Test
@@ -218,7 +218,29 @@ class ConversationViewModelPipelineTest {
         assertEquals(true, exportText.contains("Språk transcript"))
         assertEquals(true, exportText.contains("Thai → English"))
         assertEquals(true, exportText.contains("Thai A · Thai → English · final"))
-        assertEquals(true, exportText.contains("[stub:english] Hello"))
+        assertEquals(true, exportText.contains("[stub:en] Hello"))
+    }
+
+    @Test
+    fun speakText_temporarilyPausesListeningAndRestoresIt() = runTest {
+        val audioCapture = RecordingAudioCaptureController()
+        val vm = ConversationViewModel(
+            audioCaptureController = audioCapture,
+            settingsPersistence = InMemorySettingsPersistence(readySettings())
+        )
+        advanceUntilIdle()
+
+        vm.syncMicrophonePermission(true)
+        vm.onToggleListening()
+        advanceUntilIdle()
+
+        vm.speakText("Hello", AppLanguage.ENGLISH)
+        advanceUntilIdle()
+
+        assertEquals(listOf(SessionMode.LISTEN), audioCapture.stoppedModes)
+        assertEquals(listOf(SessionMode.LISTEN, SessionMode.LISTEN), audioCapture.startedModes)
+        assertEquals(true, vm.uiState.value.isListening)
+        assertEquals(true, vm.uiState.value.statusMessage.isNotBlank())
     }
 
     @Test
@@ -307,10 +329,15 @@ class ConversationViewModelPipelineTest {
 
     private class RecordingAudioCaptureController : AudioCaptureController {
         val stoppedModes = mutableListOf<SessionMode>()
+        val startedModes = mutableListOf<SessionMode>()
         var lastStartedMode: SessionMode? = null
+
+        val startCount: Int
+            get() = startedModes.size
 
         override fun startCapture(request: AudioCaptureRequest, onEvent: (AudioCaptureEvent) -> Unit) {
             lastStartedMode = request.sessionMode
+            startedModes += request.sessionMode
             onEvent(AudioCaptureEvent.CaptureState(request.sessionMode, true))
         }
 

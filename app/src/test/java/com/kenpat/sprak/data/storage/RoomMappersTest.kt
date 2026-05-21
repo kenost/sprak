@@ -6,6 +6,7 @@ import com.kenpat.sprak.data.model.SpeakerRole
 import com.kenpat.sprak.data.model.SpeakerTag
 import com.kenpat.sprak.data.model.TranscriptSegment
 import com.kenpat.sprak.data.model.TranscriptStatus
+import com.kenpat.sprak.data.storage.room.TranscriptSegmentEntity
 import com.kenpat.sprak.data.storage.room.toEntity
 import com.kenpat.sprak.data.storage.room.toModel
 import org.junit.Assert.assertEquals
@@ -52,5 +53,25 @@ class RoomMappersTest {
         val restored = segment.toEntity().toModel()
 
         assertEquals(segment, restored)
+    }
+
+    @Test
+    fun legacyEnumLanguageNames_restoreFromExistingRoomRows() {
+        val restored = TranscriptSegmentEntity(
+            id = "seg-legacy-language",
+            speakerId = "thai_a",
+            speakerLabel = "Thai A",
+            speakerRole = SpeakerRole.THAI_A.name,
+            sourceLanguage = "FINNISH",
+            targetLanguage = "SWEDISH",
+            sourceText = "Hei",
+            translatedText = "Hej",
+            status = TranscriptStatus.FINAL.name,
+            timestampMillis = 456L,
+            audioAvailable = true
+        ).toModel()
+
+        assertEquals(AppLanguage.FINNISH, restored.sourceLanguage)
+        assertEquals(AppLanguage.SWEDISH, restored.targetLanguage)
     }
 }

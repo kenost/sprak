@@ -294,15 +294,32 @@ class ConversationViewModel(
         processFinalTranscript(speaker, sourceLanguage, targetLanguage, text)
     }
 
-    /** Routes text playback through the normal conversation turn pipeline. */
+    /**
+     * Routes text playback through the normal conversation turn pipeline.
+     *
+     * If listen mode is active, it is paused for the duration of playback and
+     * automatically restored afterward so playback audio is not misheard as
+     * live speech.
+     */
     fun speakText(text: String, language: AppLanguage) {
         if (text.isBlank()) return
         viewModelScope.launch {
             val current = _uiState.value
+            val wasListening = current.isListening
             val speakSpeaker = SpeakerTag("playback", "Playback", SpeakerRole.CUSTOM)
             val sourceLanguage = language
             val targetLanguage = language
-            _uiState.value = current.copy(statusMessage = "Playing ${language.label} text")
+
+            if (wasListening) {
+                audioCaptureController.stopCapture(SessionMode.LISTEN)
+                _uiState.value = _uiState.value.copy(
+                    isListening = false,
+                    statusMessage = "Playback paused listening"
+                )
+            } else {
+                _uiState.value = current.copy(statusMessage = "Playing ${language.label} text")
+            }
+
             runCatching {
                 processTurnUseCase.execute(
                     speaker = speakSpeaker,
@@ -312,7 +329,11 @@ class ConversationViewModel(
                     synthesizeAudio = true
                 )
             }.onSuccess { segment ->
+                if (wasListening) {
+                    startAudioCapture(SessionMode.LISTEN)
+                }
                 _uiState.value = _uiState.value.copy(
+                    isListening = if (wasListening) true else _uiState.value.isListening,
                     statusMessage = if (segment.audioAvailable) {
                         "Playing ${language.label} text"
                     } else {
@@ -320,7 +341,13 @@ class ConversationViewModel(
                     }
                 )
             }.onFailure { error ->
-                _uiState.value = _uiState.value.copy(statusMessage = "[playback] ${error.message ?: "failed"}")
+                if (wasListening) {
+                    startAudioCapture(SessionMode.LISTEN)
+                }
+                _uiState.value = _uiState.value.copy(
+                    isListening = if (wasListening) true else _uiState.value.isListening,
+                    statusMessage = "[playback] ${error.message ?: "failed"}"
+                )
             }
         }
     }

@@ -117,6 +117,7 @@ class MainActivity : ComponentActivity() {
                                 settingsViewModel.setMicrophonePermission(granted)
                             },
                             onAzureConfigSaved = settingsViewModel::updateAzureConfig,
+                            onLanguagePairChanged = settingsViewModel::setLanguagePair,
                             onDeveloperOptionsChanged = settingsViewModel::setDeveloperOptionsEnabled,
                             onBack = { showSettings = false }
                         )

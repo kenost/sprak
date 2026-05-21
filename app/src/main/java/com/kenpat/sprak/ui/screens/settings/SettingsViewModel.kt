@@ -3,6 +3,8 @@ package com.kenpat.sprak.ui.screens.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kenpat.sprak.data.config.AzureConfig
+import com.kenpat.sprak.data.model.AppLanguage
+import com.kenpat.sprak.data.model.LanguagePair
 import com.kenpat.sprak.data.storage.InMemorySettingsPersistence
 import com.kenpat.sprak.data.storage.PersistedSettings
 import com.kenpat.sprak.data.storage.SettingsPersistence
@@ -17,6 +19,8 @@ data class SettingsUiState(
     val isAzureConfigured: Boolean = false,
     val missingAzureFields: List<String> = AzureConfig().missingFields(),
     val microphonePermissionGranted: Boolean = false,
+    val languagePair: LanguagePair = LanguagePair(AppLanguage.THAI, AppLanguage.ENGLISH),
+    val availableLanguages: List<AppLanguage> = AppLanguage.defaults,
     val developerOptionsEnabled: Boolean = false,
     val saveStatusMessage: String = ""
 )
@@ -67,6 +71,15 @@ class SettingsViewModel(
     }
 
     /** Persists the developer-options toggle. */
+    fun setLanguagePair(source: AppLanguage, target: AppLanguage) {
+        val next = _uiState.value.copy(languagePair = LanguagePair(source, target), saveStatusMessage = "Language pair saved")
+        _uiState.value = next
+        viewModelScope.launch {
+            val existing = persistence.load()
+            persistence.save(existing.copy(languagePair = next.languagePair))
+        }
+    }
+
     fun setDeveloperOptionsEnabled(enabled: Boolean) {
         val next = _uiState.value.copy(
             developerOptionsEnabled = enabled,
@@ -86,6 +99,8 @@ private fun PersistedSettings.toUiState(): SettingsUiState {
         isAzureConfigured = azureConfig.isReady(),
         missingAzureFields = azureConfig.missingFields(),
         microphonePermissionGranted = microphonePermissionGranted,
+        languagePair = languagePair,
+        availableLanguages = AppLanguage.defaults,
         developerOptionsEnabled = developerOptionsEnabled
     )
 }

@@ -154,6 +154,7 @@ private val AppLanguage.translatorLanguageCode: String
         AppLanguage.ENGLISH -> "en"
         AppLanguage.FINNISH -> "fi"
         AppLanguage.SWEDISH -> "sv"
+        else -> code
     }
 
 private val AppLanguage.locale: String
@@ -162,6 +163,7 @@ private val AppLanguage.locale: String
         AppLanguage.ENGLISH -> "en-US"
         AppLanguage.FINNISH -> "fi-FI"
         AppLanguage.SWEDISH -> "sv-SE"
+        else -> "en-US"
     }
 
 private val AppLanguage.voiceName: String
@@ -170,6 +172,7 @@ private val AppLanguage.voiceName: String
         AppLanguage.ENGLISH -> "en-US-JennyNeural"
         AppLanguage.FINNISH -> "fi-FI-NooraNeural"
         AppLanguage.SWEDISH -> "sv-SE-SofieNeural"
+        else -> "en-US-JennyNeural"
     }
 
 private fun String.escapeForXml(): String {

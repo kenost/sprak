@@ -72,12 +72,8 @@ class AndroidSettingsPersistence(
                 ?.let(OutputMode::valueOf)
                 ?: OutputMode.TEXT_ONLY,
             languagePair = LanguagePair(
-                source = sharedPreferences.getString(KEY_SOURCE_LANGUAGE, AppLanguage.THAI.name)
-                    ?.let(AppLanguage::valueOf)
-                    ?: AppLanguage.THAI,
-                target = sharedPreferences.getString(KEY_TARGET_LANGUAGE, AppLanguage.ENGLISH.name)
-                    ?.let(AppLanguage::valueOf)
-                    ?: AppLanguage.ENGLISH
+                source = AppLanguage.fromCode(sharedPreferences.getString(KEY_SOURCE_LANGUAGE, AppLanguage.THAI.code)),
+                target = AppLanguage.fromCode(sharedPreferences.getString(KEY_TARGET_LANGUAGE, AppLanguage.ENGLISH.code))
             ),
             speakers = SpeakerListCodec.decode(
                 sharedPreferences.getString(KEY_SPEAKERS, null)
@@ -99,8 +95,8 @@ class AndroidSettingsPersistence(
             .putString(KEY_TRANSLATOR_REGION, settings.azureConfig.translatorRegion)
             .putBoolean(KEY_MIC_PERMISSION, settings.microphonePermissionGranted)
             .putString(KEY_PREFERRED_OUTPUT_MODE, settings.preferredOutputMode.name)
-            .putString(KEY_SOURCE_LANGUAGE, settings.languagePair.source.name)
-            .putString(KEY_TARGET_LANGUAGE, settings.languagePair.target.name)
+            .putString(KEY_SOURCE_LANGUAGE, settings.languagePair.source.code)
+            .putString(KEY_TARGET_LANGUAGE, settings.languagePair.target.code)
             .putString(KEY_SPEAKERS, SpeakerListCodec.encode(normalizedSpeakers))
             .putString(KEY_ACTIVE_SPEAKER_ID, settings.activeSpeakerId)
             .putBoolean(KEY_DEVELOPER_OPTIONS_ENABLED, settings.developerOptionsEnabled)

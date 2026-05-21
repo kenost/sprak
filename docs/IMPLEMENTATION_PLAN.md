@@ -11,7 +11,7 @@
 - Azure TTS REST integration with Android playback
 - Azure Speech SDK microphone capture controller
 - Audio capture event pipeline from partial/final transcripts into translation turns
-- Language-pair selectors for Thai/English/Finnish/Swedish with settings persistence
+- Language-pair selectors for Thai/English/Finnish/Swedish with settings persistence and legacy transcript-language restore compatibility
 - Runtime permission hardening: capture is stopped when microphone permission is revoked and live capture buttons are disabled until permission is granted
 - Azure config readiness surfaced on the conversation screen; live capture is blocked until Speech + Translator config is ready and stopped if config becomes incomplete
 - Settings screen reports exactly which Azure fields are missing
@@ -20,7 +20,7 @@
 - Clear transcript action that removes in-memory and persisted history
 - Share/export transcript action using Android text sharing
 - Audio availability now reflects whether TTS actually returned playable bytes
-- Unit tests for state machine, view model behavior, settings, persistence, language-pair changes, config readiness, missing Azure field reporting, permission/config revocation, persisted speakers, speaker deletion, duplicate speaker names, transcript processing rows, transcript clearing, transcript export formatting, TTS audio availability, audio-capture handoff, and transcript archive escaping
+- Unit tests for state machine, view model behavior, settings, persistence, language-pair changes, language-code normalization, config readiness, missing Azure field reporting, permission/config revocation, persisted speakers, speaker deletion, duplicate speaker names, transcript processing rows, transcript clearing, transcript export formatting, TTS audio availability, audio-capture handoff, legacy transcript language mapping, and transcript archive escaping
 
 ## Still to implement next
 - Execute `docs/DEVICE_TEST_PLAN.md` on Android hardware/emulator

@@ -125,12 +125,14 @@ fun ConversationScreen(
                 LanguageDropdown(
                     label = "From",
                     selected = state.languagePair.source,
+                    options = state.availableSourceLanguages,
                     onSelected = onSourceLanguageChanged,
                     modifier = Modifier.weight(1f)
                 )
                 LanguageDropdown(
                     label = "To",
                     selected = state.languagePair.target,
+                    options = state.availableTargetLanguages,
                     onSelected = onTargetLanguageChanged,
                     modifier = Modifier.weight(1f)
                 )
@@ -305,6 +307,7 @@ fun ConversationScreen(
 private fun LanguageDropdown(
     label: String,
     selected: AppLanguage,
+    options: List<AppLanguage>,
     onSelected: (AppLanguage) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -329,7 +332,7 @@ private fun LanguageDropdown(
             expanded = expanded,
             onDismissRequest = { expanded = false }
         ) {
-            AppLanguage.entries.forEach { language ->
+            options.forEach { language ->
                 DropdownMenuItem(
                     text = { Text(language.label) },
                     onClick = {

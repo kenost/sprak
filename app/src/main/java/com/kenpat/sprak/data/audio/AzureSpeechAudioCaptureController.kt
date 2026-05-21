@@ -100,4 +100,5 @@ private val AppLanguage.speechLocale: String
         AppLanguage.ENGLISH -> "en-US"
         AppLanguage.FINNISH -> "fi-FI"
         AppLanguage.SWEDISH -> "sv-SE"
+        else -> "en-US"
     }

@@ -6,6 +6,7 @@ This file summarizes Språk's local push state and the small helper/docs/test wo
 
 - `main` is currently ahead of `origin/main` by 1 local commit as of the latest local check (`git rev-list --left-right --count origin/main...HEAD` returned `0 1`).
 - Local push is pending for the latest `Harden transcript archive escaping` commit; get Ken's confirmation before pushing.
+- The working tree also has uncommitted language/playback/settings polish: flexible `AppLanguage` codes, language persistence/dropdowns, playback pauses live listening, language-code normalization coverage, and tests aligned with ISO language-code stub output.
 
 ## Recent commit stack
 
@@ -42,6 +43,7 @@ This file summarizes Språk's local push state and the small helper/docs/test wo
 
 - Settings reports exactly which Azure fields are missing.
 - Settings persistence now includes language pair and speaker list.
+- Language storage accepts both current ISO codes (`th`, `en`, `fi`, `sv`) and legacy enum names (`THAI`, `ENGLISH`, `FINNISH`, `SWEDISH`) case-insensitively, so existing transcript rows continue to restore correctly.
 - TTS `audioAvailable` reflects actual non-empty synthesized audio bytes.
 
 ## Docs/scripts
@@ -65,6 +67,7 @@ git diff --check
 bash -n scripts/install-debug-apk.sh scripts/device-test-preflight.sh scripts/verify-local.sh scripts/commit-local-changes.sh
 scripts/verify-local.sh
 ./gradle-8.9/bin/gradle :app:testDebugUnitTest --no-daemon
+# Latest 2026-05-20 spike also passed: git diff --check; :app:testDebugUnitTest
 ```
 
 Device/emulator validation remains blocked unless an authorized Android target is connected.

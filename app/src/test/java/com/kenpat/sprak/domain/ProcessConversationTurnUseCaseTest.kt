@@ -35,7 +35,7 @@ class ProcessConversationTurnUseCaseTest {
             synthesizeAudio = false
         )
 
-        assertEquals("[stub:english] Sawatdee", segment.translatedText)
+        assertEquals("[stub:en] Sawatdee", segment.translatedText)
         assertFalse(segment.audioAvailable)
     }
 
@@ -51,7 +51,7 @@ class ProcessConversationTurnUseCaseTest {
             synthesizeAudio = true
         )
 
-        assertEquals("[stub:thai] Hello", segment.translatedText)
+        assertEquals("[stub:th] Hello", segment.translatedText)
         assertTrue(segment.audioAvailable)
         assertTrue(playback.playInvoked)
     }

@@ -26,13 +26,13 @@ class AzureConversationServiceStubTest {
             )
         )
 
-        assertEquals("[stub:thai] Hello", result.translatedText)
+        assertEquals("[stub:th] Hello", result.translatedText)
     }
 
     @Test
     fun synthesizeSpeech_returnsStubbedAudioBytes() = runTest {
         val service = AzureConversationServiceStub(config)
         val bytes = service.synthesizeSpeech("Hi", AppLanguage.THAI)
-        assertTrue(bytes.decodeToString().contains("stub-audio:thai:Hi"))
+        assertTrue(bytes.decodeToString().contains("stub-audio:th:Hi"))
     }
 }

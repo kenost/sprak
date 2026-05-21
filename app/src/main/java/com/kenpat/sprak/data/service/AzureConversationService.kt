@@ -34,7 +34,7 @@ class AzureConversationServiceStub(
     override suspend fun translateText(request: TranslationRequest): TranslationResult {
         require(config.isReady()) { "Azure config is incomplete" }
         return TranslationResult(
-            translatedText = "[stub:${request.targetLanguage.name.lowercase()}] ${request.sourceText}",
+            translatedText = "[stub:${request.targetLanguage.code}] ${request.sourceText}",
             audioUrl = null
         )
     }
@@ -42,6 +42,6 @@ class AzureConversationServiceStub(
     /** Returns deterministic stub audio bytes for local/dev usage. */
     override suspend fun synthesizeSpeech(text: String, language: AppLanguage): ByteArray {
         require(config.isReady()) { "Azure config is incomplete" }
-        return "stub-audio:${language.name.lowercase()}:$text".encodeToByteArray()
+        return "stub-audio:${language.code}:$text".encodeToByteArray()
     }
 }

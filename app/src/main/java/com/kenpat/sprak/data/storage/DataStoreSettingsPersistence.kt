@@ -53,12 +53,8 @@ class DataStoreSettingsPersistence(
                         ?.let(OutputMode::valueOf)
                         ?: OutputMode.TEXT_ONLY,
                     languagePair = LanguagePair(
-                        source = prefs[Keys.sourceLanguage]
-                            ?.let(AppLanguage::valueOf)
-                            ?: AppLanguage.THAI,
-                        target = prefs[Keys.targetLanguage]
-                            ?.let(AppLanguage::valueOf)
-                            ?: AppLanguage.ENGLISH
+                        source = AppLanguage.fromCode(prefs[Keys.sourceLanguage]),
+                        target = AppLanguage.fromCode(prefs[Keys.targetLanguage])
                     ),
                     speakers = SpeakerListCodec.decode(prefs[Keys.speakers]),
                     activeSpeakerId = prefs[Keys.activeSpeakerId] ?: SpeakerPresets.thaiA.id,
@@ -78,8 +74,8 @@ class DataStoreSettingsPersistence(
                 prefs[Keys.translatorRegion] = settings.azureConfig.translatorRegion
                 prefs[Keys.microphonePermissionGranted] = settings.microphonePermissionGranted
                 prefs[Keys.preferredOutputMode] = settings.preferredOutputMode.name
-                prefs[Keys.sourceLanguage] = settings.languagePair.source.name
-                prefs[Keys.targetLanguage] = settings.languagePair.target.name
+                prefs[Keys.sourceLanguage] = settings.languagePair.source.code
+                prefs[Keys.targetLanguage] = settings.languagePair.target.code
                 prefs[Keys.speakers] = SpeakerListCodec.encode(settings.speakers)
                 prefs[Keys.activeSpeakerId] = settings.activeSpeakerId
                 prefs[Keys.developerOptionsEnabled] = settings.developerOptionsEnabled

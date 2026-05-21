@@ -1,7 +1,7 @@
 package com.kenpat.sprak.domain
 
-import com.kenpat.sprak.data.model.ConversationUiState
 import com.kenpat.sprak.data.model.AppLanguage
+import com.kenpat.sprak.data.model.ConversationUiState
 import com.kenpat.sprak.data.model.LanguagePair
 import com.kenpat.sprak.data.model.LiveTranscript
 import com.kenpat.sprak.data.model.OutputMode
