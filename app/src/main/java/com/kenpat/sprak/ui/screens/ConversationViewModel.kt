@@ -9,6 +9,7 @@ import com.kenpat.sprak.data.audio.StubAudioCaptureController
 import com.kenpat.sprak.data.config.AzureConfig
 import com.kenpat.sprak.data.model.AppLanguage
 import com.kenpat.sprak.data.model.ConversationUiState
+import com.kenpat.sprak.data.model.LanguagePair
 import com.kenpat.sprak.data.model.OutputMode
 import com.kenpat.sprak.data.model.SessionMode
 import com.kenpat.sprak.data.model.SpeakerEditorMode
@@ -65,6 +66,7 @@ class ConversationViewModel(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ConversationUiState())
     val uiState: StateFlow<ConversationUiState> = _uiState.asStateFlow()
+    private var activeListeningSegmentId: String? = null
 
     /**
      * Loads persisted settings and history so the screen starts from the last
@@ -72,33 +74,19 @@ class ConversationViewModel(
      */
     init {
         viewModelScope.launch {
-            runCatching {
-                val settings = settingsPersistence.load()
-                val history = historyRepository.loadHistory()
-                val activeSpeaker = resolveSpeaker(settings.activeSpeakerId, settings.speakers)
-                val availableSpeakers = settings.speakers.map { speaker ->
-                    when {
-                        speaker.id == activeSpeaker.id -> activeSpeaker
-                        speaker.label == activeSpeaker.label -> activeSpeaker
-                        else -> speaker
-                    }
-                }
-                _uiState.value = _uiState.value.copy(
-                    outputMode = settings.preferredOutputMode,
-                    languagePair = settings.languagePair,
-                    availableSourceLanguages = settings.enabledLanguages,
-                    availableTargetLanguages = settings.enabledLanguages,
-                    enabledLanguages = settings.enabledLanguages,
-                    microphonePermissionGranted = settings.microphonePermissionGranted,
-                    azureConfigReady = settings.azureConfig.isReady(),
-                    activeSpeaker = activeSpeaker,
-                    availableSpeakers = availableSpeakers,
-                    segments = history,
-                    statusMessage = initialStatusMessage(settings)
-                )
-            }.onFailure { error ->
+            runCatching { loadPersistedState() }.onFailure { error ->
                 logError("startup initialization failed", error)
                 _uiState.value = _uiState.value.copy(statusMessage = "Startup initialization failed")
+            }
+        }
+    }
+
+    /** Reapplies settings saved outside this view model, such as the settings screen. */
+    fun reloadPersistedSettings() {
+        viewModelScope.launch {
+            runCatching { loadPersistedState() }.onFailure { error ->
+                logError("settings reload failed", error)
+                _uiState.value = _uiState.value.copy(statusMessage = "Settings reload failed")
             }
         }
     }
@@ -108,6 +96,7 @@ class ConversationViewModel(
         if (!granted) {
             audioCaptureController.stopCapture(SessionMode.LISTEN)
             audioCaptureController.stopCapture(SessionMode.SPEAK)
+            activeListeningSegmentId = null
         }
         _uiState.value = stateMachine.updateMicrophonePermission(_uiState.value, granted)
         persistCurrentSettings()
@@ -118,6 +107,7 @@ class ConversationViewModel(
         if (!isReady) {
             audioCaptureController.stopCapture(SessionMode.LISTEN)
             audioCaptureController.stopCapture(SessionMode.SPEAK)
+            activeListeningSegmentId = null
         }
         _uiState.value = _uiState.value.copy(
             azureConfigReady = isReady,
@@ -143,6 +133,7 @@ class ConversationViewModel(
         _uiState.value = stateMachine.toggleListening(_uiState.value)
         if (wasListening) {
             audioCaptureController.stopCapture(SessionMode.LISTEN)
+            activeListeningSegmentId = null
         } else if (_uiState.value.isListening) {
             startAudioCapture(SessionMode.LISTEN)
         }
@@ -193,6 +184,12 @@ class ConversationViewModel(
     /** Opens the speaker editor to create a new custom speaker. */
     fun openCreateSpeaker() {
         _uiState.value = stateMachine.openCreateSpeaker(_uiState.value)
+    }
+
+    /** Enables or disables visible speaker labeling in the conversation UI and transcript chips. */
+    fun setSpeakerLabelingEnabled(enabled: Boolean) {
+        _uiState.value = _uiState.value.copy(speakerLabelingEnabled = enabled)
+        persistCurrentSettings()
     }
 
     /** Opens the speaker editor for the active speaker. */
@@ -270,7 +267,7 @@ class ConversationViewModel(
             },
             activeSpeaker = resolvedActiveSpeaker,
             speakerEditor = null,
-            statusMessage = "Speaker: ${resolvedActiveSpeaker.label}"
+            statusMessage = if (current.speakerLabelingEnabled) "Speaker: ${resolvedActiveSpeaker.label}" else "Speaker saved"
         )
         _uiState.value = updatedState
         persistCurrentSettings(updatedState)
@@ -301,15 +298,14 @@ class ConversationViewModel(
             Triple(current.activeSpeaker, current.languagePair.source, current.languagePair.target)
         }
 
-        processFinalTranscript(speaker, sourceLanguage, targetLanguage, text)
+        processFinalTranscript(current.mode, speaker, sourceLanguage, targetLanguage, text)
     }
 
     /**
      * Routes text playback through the normal conversation turn pipeline.
      *
-     * If listen mode is active, it is paused for the duration of playback and
-     * automatically restored afterward so playback audio is not misheard as
-     * live speech.
+     * If listen mode is active, capture is paused while TTS plays and resumed
+     * afterward without starting a new transcript chip.
      */
     fun speakText(text: String, language: AppLanguage) {
         if (text.isBlank()) return
@@ -339,21 +335,14 @@ class ConversationViewModel(
                     synthesizeAudio = true
                 )
             }.onSuccess { segment ->
-                _uiState.value = _uiState.value.copy(
-                    isListening = false,
-                    isSpeaking = false,
-                    statusMessage = if (segment.audioAvailable) {
-                        "Playing ${language.label} text"
-                    } else {
-                        "Playback finished"
-                    }
-                )
+                val statusMessage = if (segment.audioAvailable) {
+                    "Playback finished"
+                } else {
+                    "No audio available"
+                }
+                finishPlayback(wasListening, statusMessage)
             }.onFailure { error ->
-                _uiState.value = _uiState.value.copy(
-                    isListening = false,
-                    isSpeaking = false,
-                    statusMessage = "[playback] ${error.message ?: "failed"}"
-                )
+                finishPlayback(wasListening, "[playback] ${error.message ?: "failed"}")
             }
         }
     }
@@ -365,6 +354,7 @@ class ConversationViewModel(
             liveTranscript = null,
             statusMessage = "Transcript cleared"
         )
+        activeListeningSegmentId = null
         viewModelScope.launch {
             historyRepository.replaceAll(emptyList())
         }
@@ -380,7 +370,12 @@ class ConversationViewModel(
             appendLine("${_uiState.value.languagePair.source.label} → ${_uiState.value.languagePair.target.label}")
             appendLine()
             segments.forEach { segment ->
-                appendLine("${segment.speaker.label} · ${segment.sourceLanguage.label} → ${segment.targetLanguage.label} · ${segment.status.name.lowercase()}")
+                val metadata = if (_uiState.value.speakerLabelingEnabled && segment.headingSpeakerLabel.isNotBlank()) {
+                    "${segment.headingSpeakerLabel} · ${segment.sourceLanguage.label} → ${segment.targetLanguage.label} · ${segment.status.name.lowercase()}"
+                } else {
+                    "${segment.sourceLanguage.label} → ${segment.targetLanguage.label} · ${segment.status.name.lowercase()}"
+                }
+                appendLine(metadata)
                 appendLine(segment.sourceText)
                 appendLine(segment.translatedText)
                 appendLine()
@@ -388,7 +383,10 @@ class ConversationViewModel(
         }.trimEnd()
     }
 
-    private fun startAudioCapture(sessionMode: SessionMode) {
+    private fun startAudioCapture(
+        sessionMode: SessionMode,
+        resetListeningSegment: Boolean = true
+    ) {
         val current = _uiState.value
         val speaker = if (sessionMode == SessionMode.SPEAK) SpeakerPresets.me else current.activeSpeaker
         val sourceLanguage = if (sessionMode == SessionMode.SPEAK) {
@@ -397,6 +395,9 @@ class ConversationViewModel(
             current.languagePair.source
         }
 
+        if (sessionMode == SessionMode.LISTEN && resetListeningSegment) {
+            activeListeningSegmentId = null
+        }
         _uiState.value = _uiState.value.copy(liveTranscript = null)
 
         audioCaptureController.startCapture(
@@ -407,6 +408,41 @@ class ConversationViewModel(
             ),
             ::handleAudioCaptureEvent
         )
+    }
+
+    private fun finishPlayback(wasListening: Boolean, statusMessage: String) {
+        _uiState.value = _uiState.value.copy(
+            isListening = false,
+            isSpeaking = false,
+            statusMessage = statusMessage
+        )
+        if (
+            wasListening &&
+            _uiState.value.azureConfigReady &&
+            _uiState.value.microphonePermissionGranted
+        ) {
+            startAudioCapture(SessionMode.LISTEN, resetListeningSegment = false)
+        }
+    }
+
+    private fun pauseListeningForPlayback(sessionMode: SessionMode) {
+        if (sessionMode == SessionMode.LISTEN && _uiState.value.isListening) {
+            audioCaptureController.stopCapture(SessionMode.LISTEN)
+            _uiState.value = _uiState.value.copy(
+                isListening = false,
+                statusMessage = "Playback paused listening"
+            )
+        }
+    }
+
+    private fun resumeListeningAfterPlayback(sessionMode: SessionMode) {
+        if (
+            sessionMode == SessionMode.LISTEN &&
+            _uiState.value.azureConfigReady &&
+            _uiState.value.microphonePermissionGranted
+        ) {
+            startAudioCapture(SessionMode.LISTEN, resetListeningSegment = false)
+        }
     }
 
     private fun handleAudioCaptureEvent(event: AudioCaptureEvent) {
@@ -445,7 +481,7 @@ class ConversationViewModel(
                     targetLanguage = targetLanguage,
                     startedTimestampMillis = _uiState.value.liveTranscript?.startedTimestampMillis ?: System.currentTimeMillis()
                 )
-                processFinalTranscript(event.speaker, event.sourceLanguage, targetLanguage, event.text)
+                processFinalTranscript(event.sessionMode, event.speaker, event.sourceLanguage, targetLanguage, event.text)
             }
         }
     }
@@ -456,31 +492,22 @@ class ConversationViewModel(
     }
 
     private fun processFinalTranscript(
+        sessionMode: SessionMode,
         speaker: SpeakerTag,
         sourceLanguage: AppLanguage,
         targetLanguage: AppLanguage,
         text: String
     ) {
         val now = System.currentTimeMillis()
-        val pendingSegment = TranscriptSegment(
-            id = UUID.randomUUID().toString(),
+        val pendingUpdate = appendPendingTranscript(
+            sessionMode = sessionMode,
             speaker = speaker,
             sourceLanguage = sourceLanguage,
             targetLanguage = targetLanguage,
             sourceText = text,
-            translatedText = "Translating…",
-            status = TranscriptStatus.PROCESSING,
-            timestampMillis = now,
-            endedTimestampMillis = now,
-            audioAvailable = false,
-            headingSpeakerLabel = speaker.label
+            now = now
         )
         val synthesizeAudio = _uiState.value.outputMode == OutputMode.TEXT_AND_SPEECH
-        _uiState.value = _uiState.value.copy(
-            segments = _uiState.value.segments + pendingSegment,
-            liveTranscript = null,
-            statusMessage = "Translating ${speaker.label} turn"
-        )
 
         viewModelScope.launch {
             runCatching {
@@ -489,34 +516,132 @@ class ConversationViewModel(
                     sourceText = text,
                     sourceLanguage = sourceLanguage,
                     targetLanguage = targetLanguage,
-                    synthesizeAudio = synthesizeAudio
+                    synthesizeAudio = synthesizeAudio,
+                    beforeAudioPlayback = {
+                        pauseListeningForPlayback(sessionMode)
+                    },
+                    afterAudioPlayback = {
+                        resumeListeningAfterPlayback(sessionMode)
+                    }
                 )
             }.onSuccess { segment ->
-                val completedSegment = segment.copy(
-                    id = pendingSegment.id,
-                    timestampMillis = pendingSegment.timestampMillis,
-                    endedTimestampMillis = maxOf(segment.endedTimestampMillis, pendingSegment.timestampMillis),
-                    headingSpeakerLabel = pendingSegment.headingSpeakerLabel
+                val statusMessage = "Processed ${segment.speaker.label} turn"
+                val updatedSegments = updatePendingTranscriptLine(
+                    segmentId = pendingUpdate.segmentId,
+                    lineIndex = pendingUpdate.lineIndex,
+                    translatedText = segment.translatedText,
+                    status = TranscriptStatus.FINAL,
+                    audioAvailable = segment.audioAvailable,
+                    endedTimestampMillis = maxOf(segment.endedTimestampMillis, pendingUpdate.timestampMillis)
                 )
-                historyRepository.append(completedSegment)
+                historyRepository.replaceAll(updatedSegments)
                 _uiState.value = _uiState.value.copy(
-                    segments = replaceSegment(_uiState.value.segments, completedSegment),
                     liveTranscript = null,
-                    statusMessage = "Processed ${completedSegment.speaker.label} turn"
+                    statusMessage = statusMessage
                 )
             }.onFailure { error ->
-                val failedSegment = pendingSegment.copy(
-                    translatedText = error.message ?: "Failed to process turn",
+                val failureText = error.message ?: "Failed to process turn"
+                val updatedSegments = updatePendingTranscriptLine(
+                    segmentId = pendingUpdate.segmentId,
+                    lineIndex = pendingUpdate.lineIndex,
+                    translatedText = failureText,
                     status = TranscriptStatus.FAILED,
-                    headingSpeakerLabel = pendingSegment.headingSpeakerLabel
+                    audioAvailable = false,
+                    endedTimestampMillis = now
                 )
-                historyRepository.append(failedSegment)
+                historyRepository.replaceAll(updatedSegments)
                 _uiState.value = _uiState.value.copy(
-                    segments = replaceSegment(_uiState.value.segments, failedSegment),
-                    statusMessage = error.message ?: "Failed to process turn"
+                    statusMessage = failureText
                 )
             }
         }
+    }
+
+    private fun appendPendingTranscript(
+        sessionMode: SessionMode,
+        speaker: SpeakerTag,
+        sourceLanguage: AppLanguage,
+        targetLanguage: AppLanguage,
+        sourceText: String,
+        now: Long
+    ): PendingTranscriptUpdate {
+        val current = _uiState.value
+        val shouldReuseListeningSegment = sessionMode == SessionMode.LISTEN && current.isListening
+        val activeSegment = activeListeningSegmentId
+            ?.let { segmentId -> current.segments.firstOrNull { it.id == segmentId } }
+            ?.takeIf { shouldReuseListeningSegment }
+
+        val pendingSegment = if (activeSegment == null) {
+            TranscriptSegment(
+                id = UUID.randomUUID().toString(),
+                speaker = speaker,
+                sourceLanguage = sourceLanguage,
+                targetLanguage = targetLanguage,
+                sourceText = sourceText,
+                translatedText = TRANSLATING_LINE,
+                status = TranscriptStatus.PROCESSING,
+                timestampMillis = now,
+                endedTimestampMillis = now,
+                audioAvailable = false,
+                headingSpeakerLabel = if (current.speakerLabelingEnabled) speaker.label else ""
+            )
+        } else {
+            activeSegment.copy(
+                sourceText = appendTranscriptLine(activeSegment.sourceText, sourceText),
+                translatedText = appendTranscriptLine(activeSegment.translatedText, TRANSLATING_LINE),
+                status = TranscriptStatus.PROCESSING,
+                endedTimestampMillis = now
+            )
+        }
+        val lineIndex = pendingSegment.sourceText.lineSequence().count() - 1
+        val updatedSegments = if (activeSegment == null) {
+            current.segments + pendingSegment
+        } else {
+            replaceSegment(current.segments, pendingSegment)
+        }
+
+        if (shouldReuseListeningSegment) {
+            activeListeningSegmentId = pendingSegment.id
+        }
+        _uiState.value = current.copy(
+            segments = updatedSegments,
+            liveTranscript = null,
+            statusMessage = "Translating ${speaker.label} turn"
+        )
+        return PendingTranscriptUpdate(
+            segmentId = pendingSegment.id,
+            lineIndex = lineIndex,
+            timestampMillis = now
+        )
+    }
+
+    private fun updatePendingTranscriptLine(
+        segmentId: String,
+        lineIndex: Int,
+        translatedText: String,
+        status: TranscriptStatus,
+        audioAvailable: Boolean,
+        endedTimestampMillis: Long
+    ): List<TranscriptSegment> {
+        val updatedSegments = _uiState.value.segments.map { segment ->
+            if (segment.id != segmentId) {
+                segment
+            } else {
+                val translatedLines = segment.translatedText.lines().toMutableList()
+                if (lineIndex in translatedLines.indices) {
+                    translatedLines[lineIndex] = translatedText
+                }
+                val hasPendingLines = translatedLines.any { it == TRANSLATING_LINE }
+                segment.copy(
+                    translatedText = translatedLines.joinToString("\n"),
+                    status = if (hasPendingLines) TranscriptStatus.PROCESSING else status,
+                    endedTimestampMillis = maxOf(segment.endedTimestampMillis, endedTimestampMillis),
+                    audioAvailable = segment.audioAvailable || audioAvailable
+                )
+            }
+        }
+        _uiState.value = _uiState.value.copy(segments = updatedSegments)
+        return updatedSegments
     }
 
     private fun replaceSegment(
@@ -528,6 +653,20 @@ class ConversationViewModel(
         }
     }
 
+    private fun appendTranscriptLine(existing: String, next: String): String {
+        return if (existing.isBlank()) next else "$existing\n$next"
+    }
+
+    private data class PendingTranscriptUpdate(
+        val segmentId: String,
+        val lineIndex: Int,
+        val timestampMillis: Long
+    )
+
+    private companion object {
+        const val TRANSLATING_LINE = "Translating…"
+    }
+
     private fun persistCurrentSettings(state: ConversationUiState = _uiState.value) {
         viewModelScope.launch {
             settingsPersistence.save(state.toPersistedSettings())
@@ -535,15 +674,59 @@ class ConversationViewModel(
     }
 
     private fun ConversationUiState.toPersistedSettings(): PersistedSettings {
+        val existing = settingsPersistence.load()
         return PersistedSettings(
-            azureConfig = settingsPersistence.load().azureConfig,
+            azureConfig = existing.azureConfig,
             microphonePermissionGranted = microphonePermissionGranted,
             preferredOutputMode = outputMode,
             languagePair = languagePair,
+            enabledLanguages = enabledLanguages,
             speakers = availableSpeakers,
             activeSpeakerId = activeSpeaker.id,
-            developerOptionsEnabled = false
+            speakerLabelingEnabled = speakerLabelingEnabled,
+            transcriptionFontScale = existing.transcriptionFontScale,
+            developerOptionsEnabled = existing.developerOptionsEnabled
         )
+    }
+
+    private suspend fun loadPersistedState() {
+        val settings = settingsPersistence.load()
+        val history = historyRepository.loadHistory()
+        val enabledLanguages = settings.enabledLanguages.ifEmpty { AppLanguage.defaults }
+        val languagePair = adjustLanguagePair(settings.languagePair, enabledLanguages)
+        val activeSpeaker = resolveSpeaker(settings.activeSpeakerId, settings.speakers)
+        val availableSpeakers = settings.speakers.map { speaker ->
+            when {
+                speaker.id == activeSpeaker.id -> activeSpeaker
+                speaker.label == activeSpeaker.label -> activeSpeaker
+                else -> speaker
+            }
+        }
+        _uiState.value = _uiState.value.copy(
+            outputMode = settings.preferredOutputMode,
+            languagePair = languagePair,
+            availableSourceLanguages = enabledLanguages,
+            availableTargetLanguages = enabledLanguages,
+            enabledLanguages = enabledLanguages,
+            microphonePermissionGranted = settings.microphonePermissionGranted,
+            azureConfigReady = settings.azureConfig.isReady(),
+            activeSpeaker = activeSpeaker,
+            availableSpeakers = availableSpeakers,
+            speakerLabelingEnabled = settings.speakerLabelingEnabled,
+            segments = history,
+            statusMessage = initialStatusMessage(settings)
+        )
+    }
+
+    private fun adjustLanguagePair(pair: LanguagePair, enabledLanguages: List<AppLanguage>): LanguagePair {
+        val languages = enabledLanguages.ifEmpty { AppLanguage.defaults }
+        val source = if (pair.source in languages) pair.source else languages.first()
+        val target = if (pair.target in languages && pair.target != source) {
+            pair.target
+        } else {
+            languages.firstOrNull { it != source } ?: source
+        }
+        return LanguagePair(source, target)
     }
 
     private fun resolveSpeaker(activeSpeakerId: String, speakers: List<SpeakerTag>): SpeakerTag {

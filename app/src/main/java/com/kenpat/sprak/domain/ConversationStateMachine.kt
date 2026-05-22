@@ -46,7 +46,7 @@ class ConversationStateMachine {
             isListening = listening,
             isSpeaking = false,
             mode = SessionMode.LISTEN,
-            liveTranscript = if (listening) state.liveTranscript else null,
+            liveTranscript = if (listening) null else null,
             statusMessage = if (listening) "Listening for ${state.activeSpeaker.label}" else "Stopped"
         )
     }
@@ -55,7 +55,7 @@ class ConversationStateMachine {
     fun selectSpeaker(state: ConversationUiState, speaker: SpeakerTag): ConversationUiState {
         return state.copy(
             activeSpeaker = speaker,
-            liveTranscript = state.liveTranscript?.takeIf { it.speaker.id == speaker.id },
+            liveTranscript = null,
             statusMessage = if (state.isListening) "Listening for ${speaker.label}" else "Speaker: ${speaker.label}"
         )
     }

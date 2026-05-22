@@ -106,6 +106,34 @@ class ConversationViewModelPipelineTest {
     }
 
     @Test
+    fun listeningSession_keepsFinalTranscriptsInOneSegmentUntilStopped() = runTest {
+        val historyRepository = InMemoryConversationHistoryRepository()
+        val audioCapture = MultiFinalAudioCaptureController(listOf("สวัสดี", "ขอบคุณ"))
+        val vm = ConversationViewModel(
+            audioCaptureController = audioCapture,
+            historyRepository = historyRepository,
+            settingsPersistence = InMemorySettingsPersistence(readySettings())
+        )
+        advanceUntilIdle()
+
+        vm.syncMicrophonePermission(true)
+        vm.onToggleListening()
+        advanceUntilIdle()
+
+        assertEquals(1, vm.uiState.value.segments.size)
+        assertEquals("สวัสดี\nขอบคุณ", vm.uiState.value.segments.first().sourceText)
+        assertEquals("[stub:en] สวัสดี\n[stub:en] ขอบคุณ", vm.uiState.value.segments.first().translatedText)
+        assertEquals(TranscriptStatus.FINAL, vm.uiState.value.segments.first().status)
+        assertEquals(1, historyRepository.loadHistory().size)
+
+        vm.onToggleListening()
+        vm.onToggleListening()
+        advanceUntilIdle()
+
+        assertEquals(2, vm.uiState.value.segments.size)
+    }
+
+    @Test
     fun revokingMicrophonePermission_stopsActiveCaptureModes() = runTest {
         val audioCapture = RecordingAudioCaptureController()
         val vm = ConversationViewModel(
@@ -217,12 +245,31 @@ class ConversationViewModelPipelineTest {
 
         assertEquals(true, exportText.contains("Språk transcript"))
         assertEquals(true, exportText.contains("Thai → English"))
-        assertEquals(true, exportText.contains("Spkr 1 · Thai → English · final"))
+        assertEquals(false, exportText.contains("Spkr 1 · Thai → English · final"))
         assertEquals(true, exportText.contains("[stub:en] Hello"))
+        assertEquals("", vm.uiState.value.segments.first().headingSpeakerLabel)
     }
 
     @Test
-    fun speakText_temporarilyPausesListeningAndRestoresIt() = runTest {
+    fun transcriptExportText_includesSpeakerWhenLabelingEnabled() = runTest {
+        val vm = ConversationViewModel(
+            settingsPersistence = InMemorySettingsPersistence(
+                readySettings().copy(speakerLabelingEnabled = true)
+            )
+        )
+        advanceUntilIdle()
+
+        vm.submitDemoTurn("Hello")
+        advanceUntilIdle()
+
+        val exportText = vm.transcriptExportText()
+
+        assertEquals(true, exportText.contains("Spkr 1 · Thai → English · final"))
+        assertEquals("Spkr 1", vm.uiState.value.segments.first().headingSpeakerLabel)
+    }
+
+    @Test
+    fun speakText_pausesListeningAndResumesCapture() = runTest {
         val audioCapture = RecordingAudioCaptureController()
         val vm = ConversationViewModel(
             audioCaptureController = audioCapture,
@@ -241,6 +288,58 @@ class ConversationViewModelPipelineTest {
         assertEquals(listOf(SessionMode.LISTEN, SessionMode.LISTEN), audioCapture.startedModes)
         assertEquals(true, vm.uiState.value.isListening)
         assertEquals(true, vm.uiState.value.statusMessage.isNotBlank())
+    }
+
+    @Test
+    fun playbackResume_keepsListeningTranscriptsInSameSegment() = runTest {
+        val historyRepository = InMemoryConversationHistoryRepository()
+        val audioCapture = SequentialFinalAudioCaptureController(listOf("สวัสดี", "ขอบคุณ"))
+        val vm = ConversationViewModel(
+            audioCaptureController = audioCapture,
+            historyRepository = historyRepository,
+            settingsPersistence = InMemorySettingsPersistence(readySettings())
+        )
+        advanceUntilIdle()
+
+        vm.syncMicrophonePermission(true)
+        vm.onToggleListening()
+        advanceUntilIdle()
+
+        vm.speakText("Hello", AppLanguage.ENGLISH)
+        advanceUntilIdle()
+
+        assertEquals(listOf(SessionMode.LISTEN), audioCapture.stoppedModes)
+        assertEquals(listOf(SessionMode.LISTEN, SessionMode.LISTEN), audioCapture.startedModes)
+        assertEquals(1, vm.uiState.value.segments.size)
+        assertEquals("สวัสดี\nขอบคุณ", vm.uiState.value.segments.first().sourceText)
+        assertEquals("[stub:en] สวัสดี\n[stub:en] ขอบคุณ", vm.uiState.value.segments.first().translatedText)
+        assertEquals(1, historyRepository.loadHistory().size)
+    }
+
+    @Test
+    fun textAndSpeechTurn_pausesListeningDuringAutomaticPlayback() = runTest {
+        val historyRepository = InMemoryConversationHistoryRepository()
+        val audioCapture = SequentialFinalAudioCaptureController(listOf("สวัสดี", "ขอบคุณ"))
+        val vm = ConversationViewModel(
+            audioCaptureController = audioCapture,
+            historyRepository = historyRepository,
+            settingsPersistence = InMemorySettingsPersistence(
+                readySettings().copy(preferredOutputMode = OutputMode.TEXT_AND_SPEECH)
+            )
+        )
+        advanceUntilIdle()
+
+        vm.syncMicrophonePermission(true)
+        vm.onToggleListening()
+        advanceUntilIdle()
+
+        assertEquals(listOf(SessionMode.LISTEN, SessionMode.LISTEN), audioCapture.stoppedModes)
+        assertEquals(listOf(SessionMode.LISTEN, SessionMode.LISTEN, SessionMode.LISTEN), audioCapture.startedModes)
+        assertEquals(true, vm.uiState.value.isListening)
+        assertEquals(1, vm.uiState.value.segments.size)
+        assertEquals("สวัสดี\nขอบคุณ", vm.uiState.value.segments.first().sourceText)
+        assertEquals("[stub:en] สวัสดี\n[stub:en] ขอบคุณ", vm.uiState.value.segments.first().translatedText)
+        assertEquals(1, historyRepository.loadHistory().size)
     }
 
     @Test
@@ -325,6 +424,57 @@ class ConversationViewModelPipelineTest {
         }
 
         override fun stopCapture(sessionMode: SessionMode) = Unit
+    }
+
+    private class MultiFinalAudioCaptureController(
+        private val finalTexts: List<String>
+    ) : AudioCaptureController {
+        var lastStartedMode: SessionMode? = null
+
+        override fun startCapture(request: AudioCaptureRequest, onEvent: (AudioCaptureEvent) -> Unit) {
+            lastStartedMode = request.sessionMode
+            onEvent(AudioCaptureEvent.CaptureState(request.sessionMode, true))
+            finalTexts.forEach { finalText ->
+                onEvent(
+                    AudioCaptureEvent.FinalTranscript(
+                        sessionMode = request.sessionMode,
+                        speaker = request.speaker,
+                        sourceLanguage = request.sourceLanguage,
+                        text = finalText
+                    )
+                )
+            }
+        }
+
+        override fun stopCapture(sessionMode: SessionMode) = Unit
+    }
+
+    private class SequentialFinalAudioCaptureController(
+        private val finalTexts: List<String>
+    ) : AudioCaptureController {
+        val stoppedModes = mutableListOf<SessionMode>()
+        val startedModes = mutableListOf<SessionMode>()
+        private var startIndex = 0
+
+        override fun startCapture(request: AudioCaptureRequest, onEvent: (AudioCaptureEvent) -> Unit) {
+            startedModes += request.sessionMode
+            onEvent(AudioCaptureEvent.CaptureState(request.sessionMode, true))
+            finalTexts.getOrNull(startIndex)?.let { finalText ->
+                startIndex += 1
+                onEvent(
+                    AudioCaptureEvent.FinalTranscript(
+                        sessionMode = request.sessionMode,
+                        speaker = request.speaker,
+                        sourceLanguage = request.sourceLanguage,
+                        text = finalText
+                    )
+                )
+            }
+        }
+
+        override fun stopCapture(sessionMode: SessionMode) {
+            stoppedModes += sessionMode
+        }
     }
 
     private class RecordingAudioCaptureController : AudioCaptureController {

@@ -2,8 +2,11 @@ package com.kenpat.sprak.ui
 
 import com.kenpat.sprak.data.config.AzureConfig
 import com.kenpat.sprak.data.model.AppLanguage
+import com.kenpat.sprak.data.model.LanguagePair
 import com.kenpat.sprak.data.model.OutputMode
 import com.kenpat.sprak.data.model.SpeakerPresets
+import com.kenpat.sprak.data.model.SpeakerRole
+import com.kenpat.sprak.data.model.SpeakerTag
 import com.kenpat.sprak.data.model.TranscriptStatus
 import com.kenpat.sprak.data.service.AudioPlaybackController
 import com.kenpat.sprak.data.storage.InMemorySettingsPersistence
@@ -92,6 +95,90 @@ class ConversationViewModelTest {
         assertEquals(bulgarian, vm.uiState.value.languagePair.source)
         assertEquals(italian, vm.uiState.value.languagePair.target)
         assertEquals(listOf(bulgarian, italian), vm.uiState.value.enabledLanguages)
+    }
+
+    @Test
+    fun mainPagePersistence_preservesSettingsPageLanguageOptionsAndOtherSettings() {
+        val bulgarian = AppLanguage.fromCode("bg")
+        val italian = AppLanguage.fromCode("it")
+        val customSpeaker = SpeakerTag("custom-1", "Guide", SpeakerRole.CUSTOM)
+        val persistence = InMemorySettingsPersistence(
+            readySettings().copy(
+                preferredOutputMode = OutputMode.TEXT_ONLY,
+                enabledLanguages = listOf(bulgarian, italian),
+                languagePair = LanguagePair(bulgarian, italian),
+                speakers = SpeakerPresets.defaultRemoteSpeakers + customSpeaker,
+                activeSpeakerId = customSpeaker.id,
+                speakerLabelingEnabled = true,
+                transcriptionFontScale = 1.25f,
+                developerOptionsEnabled = true
+            )
+        )
+        val vm = ConversationViewModel(settingsPersistence = persistence)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        vm.onOutputModeChanged(OutputMode.TEXT_AND_SPEECH)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val persisted = persistence.load()
+        assertEquals(listOf(bulgarian, italian), persisted.enabledLanguages)
+        assertEquals(LanguagePair(bulgarian, italian), persisted.languagePair)
+        assertEquals(OutputMode.TEXT_AND_SPEECH, persisted.preferredOutputMode)
+        assertEquals(customSpeaker.id, persisted.activeSpeakerId)
+        assertEquals(true, persisted.speakerLabelingEnabled)
+        assertEquals("Guide", persisted.speakers.last().label)
+        assertEquals(1.25f, persisted.transcriptionFontScale, 0.001f)
+        assertTrue(persisted.developerOptionsEnabled)
+    }
+
+    @Test
+    fun startup_adjustsPersistedLanguagePairToEnabledLanguages() {
+        val bulgarian = AppLanguage.fromCode("bg")
+        val italian = AppLanguage.fromCode("it")
+        val vm = ConversationViewModel(
+            settingsPersistence = InMemorySettingsPersistence(
+                readySettings().copy(
+                    enabledLanguages = listOf(bulgarian, italian),
+                    languagePair = LanguagePair(AppLanguage.THAI, AppLanguage.ENGLISH)
+                )
+            )
+        )
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(LanguagePair(bulgarian, italian), vm.uiState.value.languagePair)
+    }
+
+    @Test
+    fun reloadPersistedSettings_appliesSettingsPageLanguageChanges() {
+        val persistence = InMemorySettingsPersistence(readySettings())
+        val vm = ConversationViewModel(settingsPersistence = persistence)
+        dispatcher.scheduler.advanceUntilIdle()
+        val bulgarian = AppLanguage.fromCode("bg")
+        val italian = AppLanguage.fromCode("it")
+
+        persistence.save(
+            persistence.load().copy(
+                enabledLanguages = listOf(bulgarian, italian),
+                languagePair = LanguagePair(bulgarian, italian)
+            )
+        )
+        vm.reloadPersistedSettings()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(listOf(bulgarian, italian), vm.uiState.value.availableSourceLanguages)
+        assertEquals(LanguagePair(bulgarian, italian), vm.uiState.value.languagePair)
+    }
+
+    @Test
+    fun startup_restoresSpeakerLabelingSetting() {
+        val vm = ConversationViewModel(
+            settingsPersistence = InMemorySettingsPersistence(
+                readySettings().copy(speakerLabelingEnabled = true)
+            )
+        )
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.speakerLabelingEnabled)
     }
 
     @Test

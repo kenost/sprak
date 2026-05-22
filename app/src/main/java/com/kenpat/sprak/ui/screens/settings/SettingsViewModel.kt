@@ -23,6 +23,7 @@ data class SettingsUiState(
     val languagePair: LanguagePair = LanguagePair(AppLanguage.THAI, AppLanguage.ENGLISH),
     val enabledLanguages: Set<AppLanguage> = AppLanguage.defaults.toSet(),
     val availableLanguages: List<AppLanguage> = AppLanguage.supported,
+    val speakerLabelingEnabled: Boolean = false,
     val transcriptionFontScale: Float = 1f,
     val developerOptionsEnabled: Boolean = false,
     val saveStatusMessage: String = ""
@@ -92,14 +93,19 @@ class SettingsViewModel(
         val nextEnabled = if (enabled) _uiState.value.enabledLanguages + language else _uiState.value.enabledLanguages - language
         val normalizedEnabled = nextEnabled.ifEmpty { setOf(AppLanguage.THAI, AppLanguage.ENGLISH) }
         val adjustedPair = adjustLanguagePair(_uiState.value.languagePair, normalizedEnabled)
-        _uiState.value = _uiState.value.copy(
+        val currentState = _uiState.value.copy(
             enabledLanguages = normalizedEnabled,
             languagePair = adjustedPair,
             saveStatusMessage = "Language list saved"
         )
+        _uiState.value = currentState
         viewModelScope.launch {
-            val existing = persistence.load()
-            persistence.save(existing.copy(enabledLanguages = normalizedEnabled.toList(), languagePair = adjustedPair))
+            persistence.save(
+                persistence.load().copy(
+                    enabledLanguages = currentState.enabledLanguages.toList(),
+                    languagePair = currentState.languagePair
+                )
+            )
         }
     }
 
@@ -113,6 +119,18 @@ class SettingsViewModel(
         viewModelScope.launch {
             val existing = persistence.load()
             persistence.save(existing.copy(transcriptionFontScale = normalized))
+        }
+    }
+
+    fun setSpeakerLabelingEnabled(enabled: Boolean) {
+        val next = _uiState.value.copy(
+            speakerLabelingEnabled = enabled,
+            saveStatusMessage = "Speaker labeling ${if (enabled) "enabled" else "disabled"}"
+        )
+        _uiState.value = next
+        viewModelScope.launch {
+            val existing = persistence.load()
+            persistence.save(existing.copy(speakerLabelingEnabled = enabled))
         }
     }
 
@@ -138,6 +156,7 @@ private fun PersistedSettings.toUiState(): SettingsUiState {
         languagePair = adjustLanguagePair(languagePair, enabledLanguages.toSet()),
         enabledLanguages = enabledLanguages.toSet(),
         availableLanguages = AppLanguage.supported,
+        speakerLabelingEnabled = speakerLabelingEnabled,
         transcriptionFontScale = transcriptionFontScale,
         developerOptionsEnabled = developerOptionsEnabled
     )

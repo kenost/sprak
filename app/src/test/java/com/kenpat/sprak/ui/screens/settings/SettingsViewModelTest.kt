@@ -68,4 +68,22 @@ class SettingsViewModelTest {
         assertEquals(true, vm.uiState.value.enabledLanguages.contains(AppLanguage.fromCode("ja")))
         assertEquals(true, persistence.load().enabledLanguages.contains(AppLanguage.fromCode("ja")))
     }
+
+    @Test
+    fun speakerLabelingEnabled_persistsAndRestores() = runTest {
+        val persistence = InMemorySettingsPersistence()
+        val vm = SettingsViewModel(persistence)
+        advanceUntilIdle()
+
+        vm.setSpeakerLabelingEnabled(true)
+        advanceUntilIdle()
+
+        assertEquals(true, vm.uiState.value.speakerLabelingEnabled)
+        assertEquals(true, persistence.load().speakerLabelingEnabled)
+
+        val restarted = SettingsViewModel(persistence)
+        advanceUntilIdle()
+
+        assertEquals(true, restarted.uiState.value.speakerLabelingEnabled)
+    }
 }

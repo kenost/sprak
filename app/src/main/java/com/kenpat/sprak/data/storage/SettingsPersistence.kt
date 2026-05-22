@@ -21,9 +21,10 @@ data class PersistedSettings(
     val microphonePermissionGranted: Boolean = false,
     val preferredOutputMode: OutputMode = OutputMode.TEXT_ONLY,
     val languagePair: LanguagePair = LanguagePair(AppLanguage.THAI, AppLanguage.ENGLISH),
-    val enabledLanguages: List<AppLanguage> = AppLanguage.supported,
+    val enabledLanguages: List<AppLanguage> = AppLanguage.defaults,
     val speakers: List<SpeakerTag> = SpeakerPresets.defaultRemoteSpeakers,
     val activeSpeakerId: String = SpeakerPresets.speaker1.id,
+    val speakerLabelingEnabled: Boolean = false,
     val transcriptionFontScale: Float = 1f,
     val developerOptionsEnabled: Boolean = false
 )
@@ -77,11 +78,15 @@ class AndroidSettingsPersistence(
                 source = AppLanguage.fromCode(sharedPreferences.getString(KEY_SOURCE_LANGUAGE, AppLanguage.THAI.code)),
                 target = AppLanguage.fromCode(sharedPreferences.getString(KEY_TARGET_LANGUAGE, AppLanguage.ENGLISH.code))
             ),
+            enabledLanguages = LanguageListCodec.decode(
+                sharedPreferences.getString(KEY_ENABLED_LANGUAGES, null)
+            ),
             speakers = SpeakerListCodec.decode(
                 sharedPreferences.getString(KEY_SPEAKERS, null)
             ),
             activeSpeakerId = sharedPreferences.getString(KEY_ACTIVE_SPEAKER_ID, SpeakerPresets.speaker1.id)
                 ?: SpeakerPresets.speaker1.id,
+            speakerLabelingEnabled = sharedPreferences.getBoolean(KEY_SPEAKER_LABELING_ENABLED, false),
             transcriptionFontScale = sharedPreferences.getFloat(KEY_TRANSCRIPTION_FONT_SCALE, 1f).coerceIn(0.85f, 1.5f),
             developerOptionsEnabled = sharedPreferences.getBoolean(KEY_DEVELOPER_OPTIONS_ENABLED, false)
         )
@@ -100,8 +105,10 @@ class AndroidSettingsPersistence(
             .putString(KEY_PREFERRED_OUTPUT_MODE, settings.preferredOutputMode.name)
             .putString(KEY_SOURCE_LANGUAGE, settings.languagePair.source.code)
             .putString(KEY_TARGET_LANGUAGE, settings.languagePair.target.code)
+            .putString(KEY_ENABLED_LANGUAGES, LanguageListCodec.encode(settings.enabledLanguages))
             .putString(KEY_SPEAKERS, SpeakerListCodec.encode(normalizedSpeakers))
             .putString(KEY_ACTIVE_SPEAKER_ID, settings.activeSpeakerId)
+            .putBoolean(KEY_SPEAKER_LABELING_ENABLED, settings.speakerLabelingEnabled)
             .putFloat(KEY_TRANSCRIPTION_FONT_SCALE, settings.transcriptionFontScale.coerceIn(0.85f, 1.5f))
             .putBoolean(KEY_DEVELOPER_OPTIONS_ENABLED, settings.developerOptionsEnabled)
             .apply()
@@ -117,8 +124,10 @@ class AndroidSettingsPersistence(
         const val KEY_PREFERRED_OUTPUT_MODE = "conversation.outputMode"
         const val KEY_SOURCE_LANGUAGE = "conversation.sourceLanguage"
         const val KEY_TARGET_LANGUAGE = "conversation.targetLanguage"
+        const val KEY_ENABLED_LANGUAGES = "conversation.enabledLanguages"
         const val KEY_SPEAKERS = "conversation.speakers"
         const val KEY_ACTIVE_SPEAKER_ID = "conversation.activeSpeakerId"
+        const val KEY_SPEAKER_LABELING_ENABLED = "conversation.speakerLabelingEnabled"
         const val KEY_TRANSCRIPTION_FONT_SCALE = "ui.transcriptionFontScale"
         const val KEY_DEVELOPER_OPTIONS_ENABLED = "ui.developerOptionsEnabled"
     }

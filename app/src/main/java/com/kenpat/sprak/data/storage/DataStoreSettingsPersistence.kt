@@ -29,11 +29,11 @@ object LanguageListCodec {
     fun encode(languages: List<AppLanguage>): String = languages.joinToString(",") { it.code }
 
     fun decode(encoded: String?): List<AppLanguage> {
-        if (encoded.isNullOrBlank()) return AppLanguage.supported
+        if (encoded.isNullOrBlank()) return AppLanguage.defaults
         return encoded.split(',')
             .map { AppLanguage.fromCode(it) }
             .distinctBy { it.code }
-            .ifEmpty { AppLanguage.supported }
+            .ifEmpty { AppLanguage.defaults }
     }
 }
 
@@ -73,6 +73,7 @@ class DataStoreSettingsPersistence(
                     enabledLanguages = LanguageListCodec.decode(prefs[Keys.enabledLanguages]),
                     speakers = SpeakerListCodec.decode(prefs[Keys.speakers]),
                     activeSpeakerId = prefs[Keys.activeSpeakerId] ?: SpeakerPresets.speaker1.id,
+                    speakerLabelingEnabled = prefs[Keys.speakerLabelingEnabled] ?: false,
                     transcriptionFontScale = prefs[Keys.transcriptionFontScale] ?: 1f,
                     developerOptionsEnabled = prefs[Keys.developerOptionsEnabled] ?: false
                 )
@@ -95,6 +96,7 @@ class DataStoreSettingsPersistence(
                 prefs[Keys.enabledLanguages] = LanguageListCodec.encode(settings.enabledLanguages)
                 prefs[Keys.speakers] = SpeakerListCodec.encode(settings.speakers)
                 prefs[Keys.activeSpeakerId] = settings.activeSpeakerId
+                prefs[Keys.speakerLabelingEnabled] = settings.speakerLabelingEnabled
                 prefs[Keys.transcriptionFontScale] = settings.transcriptionFontScale
                 prefs[Keys.developerOptionsEnabled] = settings.developerOptionsEnabled
             }
@@ -113,6 +115,7 @@ class DataStoreSettingsPersistence(
         val enabledLanguages = stringPreferencesKey("enabled_languages")
         val speakers = stringPreferencesKey("speakers")
         val activeSpeakerId = stringPreferencesKey("active_speaker_id")
+        val speakerLabelingEnabled = booleanPreferencesKey("speaker_labeling_enabled")
         val transcriptionFontScale = floatPreferencesKey("transcription_font_scale")
         val developerOptionsEnabled = booleanPreferencesKey("developer_options_enabled")
     }

@@ -115,6 +115,9 @@ class MainActivity : ComponentActivity() {
                     showSettings -> {
                         SettingsScreen(
                             state = settingsState,
+                            availableSpeakers = state.availableSpeakers,
+                            activeSpeaker = state.activeSpeaker,
+                            speakerEditor = state.speakerEditor,
                             onPermissionResult = { granted ->
                                 viewModel.syncMicrophonePermission(granted)
                                 settingsViewModel.setMicrophonePermission(granted)
@@ -122,9 +125,23 @@ class MainActivity : ComponentActivity() {
                             onAzureConfigSaved = settingsViewModel::updateAzureConfig,
                             onLanguagePairChanged = settingsViewModel::setLanguagePair,
                             onLanguageEnabledChanged = settingsViewModel::toggleEnabledLanguage,
+                            onSpeakerLabelingEnabledChanged = { enabled ->
+                                settingsViewModel.setSpeakerLabelingEnabled(enabled)
+                                viewModel.setSpeakerLabelingEnabled(enabled)
+                            },
+                            onSpeakerSelected = viewModel::onSpeakerSelected,
+                            onOpenCreateSpeaker = viewModel::openCreateSpeaker,
+                            onOpenEditSpeaker = viewModel::openEditSpeaker,
+                            onDeleteSpeaker = viewModel::deleteSelectedSpeaker,
+                            onUpdateSpeakerDraft = viewModel::updateSpeakerDraft,
+                            onDismissSpeakerEditor = viewModel::dismissSpeakerEditor,
+                            onSaveSpeakerDraft = viewModel::saveSpeakerDraft,
                             onTranscriptionFontScaleChanged = settingsViewModel::setTranscriptionFontScale,
                             onDeveloperOptionsChanged = settingsViewModel::setDeveloperOptionsEnabled,
-                            onBack = { showSettings = false }
+                            onBack = {
+                                viewModel.reloadPersistedSettings()
+                                showSettings = false
+                            }
                         )
                     }
                     else -> {
@@ -142,12 +159,6 @@ class MainActivity : ComponentActivity() {
                             onRequestMicrophonePermission = {
                                 microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                             },
-                            onOpenCreateSpeaker = viewModel::openCreateSpeaker,
-                            onOpenEditSpeaker = viewModel::openEditSpeaker,
-                            onDeleteSpeaker = viewModel::deleteSelectedSpeaker,
-                            onUpdateSpeakerDraft = viewModel::updateSpeakerDraft,
-                            onDismissSpeakerEditor = viewModel::dismissSpeakerEditor,
-                            onSaveSpeakerDraft = viewModel::saveSpeakerDraft,
                             onSimulateTranscriptPartial = viewModel::simulateTranscriptPartial,
                             onSubmitDemoTurn = viewModel::submitDemoTurn,
                             onArchiveTranscript = {

@@ -5,8 +5,11 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * Abstracts audio output for synthesized speech so the app can swap playback
@@ -50,30 +53,52 @@ class AndroidAudioPlaybackController(
             }
             currentAudioFile = audioFile
 
-            val player = MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build()
-                )
-                setVolume(1f, 1f)
-                setDataSource(audioFile.absolutePath)
-                setOnCompletionListener {
+            suspendCancellableCoroutine { continuation ->
+                val player = MediaPlayer().apply {
+                    setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build()
+                    )
+                    setVolume(1f, 1f)
+                    setDataSource(audioFile.absolutePath)
+                    setOnCompletionListener {
+                        releasePlayer()
+                        audioFile.delete()
+                        currentAudioFile = null
+                        if (continuation.isActive) {
+                            continuation.resume(Unit)
+                        }
+                    }
+                    setOnErrorListener { _, what, extra ->
+                        releasePlayer()
+                        audioFile.delete()
+                        currentAudioFile = null
+                        if (continuation.isActive) {
+                            continuation.resumeWithException(IllegalStateException("Audio playback error ($what/$extra)"))
+                        }
+                        true
+                    }
+                    prepare()
+                }
+                continuation.invokeOnCancellation {
+                    if (mediaPlayer == player) {
+                        releasePlayer()
+                    } else {
+                        player.release()
+                    }
+                    audioFile.delete()
+                    currentAudioFile = null
+                }
+                mediaPlayer = player
+                player.start()
+                if (!player.isPlaying && continuation.isActive) {
                     releasePlayer()
                     audioFile.delete()
+                    currentAudioFile = null
+                    continuation.resumeWithException(IllegalStateException("Audio playback did not start"))
                 }
-                setOnErrorListener { _, what, extra ->
-                    releasePlayer()
-                    audioFile.delete()
-                    throw IllegalStateException("Audio playback error ($what/$extra)")
-                }
-                prepare()
-                start()
-            }
-            mediaPlayer = player
-            if (!player.isPlaying) {
-                throw IllegalStateException("Audio playback did not start")
             }
         }
     }

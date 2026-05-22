@@ -15,11 +15,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -73,12 +74,6 @@ fun ConversationScreen(
     onOpenArchive: () -> Unit,
     onOpenSettings: () -> Unit,
     onRequestMicrophonePermission: () -> Unit,
-    onOpenCreateSpeaker: () -> Unit,
-    onOpenEditSpeaker: () -> Unit,
-    onDeleteSpeaker: () -> Unit,
-    onUpdateSpeakerDraft: (String) -> Unit,
-    onDismissSpeakerEditor: () -> Unit,
-    onSaveSpeakerDraft: () -> Unit,
     onSimulateTranscriptPartial: (String) -> Unit,
     onSubmitDemoTurn: (String) -> Unit,
     onArchiveTranscript: () -> Unit,
@@ -89,6 +84,7 @@ fun ConversationScreen(
     showDeveloperOptions: Boolean = false
 ) {
     var demoText by remember { mutableStateOf("") }
+    var navigationMenuExpanded by remember { mutableStateOf(false) }
 
     Scaffold { padding ->
         Column(
@@ -100,16 +96,62 @@ fun ConversationScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = onOpenArchive) { Text("Archive") }
-                    TextButton(onClick = onOpenSettings) { Text("Settings") }
+                Row {
+                    IconButton(onClick = { navigationMenuExpanded = true }) {
+                        Icon(Icons.Filled.Menu, contentDescription = "Open navigation menu")
+                    }
+                    DropdownMenu(
+                        expanded = navigationMenuExpanded,
+                        onDismissRequest = { navigationMenuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Archive") },
+                            onClick = {
+                                navigationMenuExpanded = false
+                                onOpenArchive()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Settings") },
+                            onClick = {
+                                navigationMenuExpanded = false
+                                onOpenSettings()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Archive transcript") },
+                            enabled = state.segments.isNotEmpty(),
+                            onClick = {
+                                navigationMenuExpanded = false
+                                onArchiveTranscript()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Share transcript") },
+                            enabled = state.segments.isNotEmpty(),
+                            onClick = {
+                                navigationMenuExpanded = false
+                                onShareTranscript()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Clear transcript") },
+                            enabled = state.segments.isNotEmpty() || state.liveTranscript != null,
+                            onClick = {
+                                navigationMenuExpanded = false
+                                onClearTranscript()
+                            }
+                        )
+                    }
                 }
                 Text("Språk", style = MaterialTheme.typography.headlineMedium)
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("${state.languagePair.source.label} → ${state.languagePair.target.label}")
-                Text(state.statusMessage, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End)
-            }
+            Text(
+                state.statusMessage,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.End
+            )
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
@@ -145,25 +187,20 @@ fun ConversationScreen(
                 )
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                state.availableSpeakers.forEach { speaker ->
-                    AssistChip(
-                        onClick = { onSpeakerSelected(speaker) },
-                        label = {
-                            Text(
-                                if (speaker.id == state.activeSpeaker.id) "${speaker.label} ✓" else speaker.label,
-                                maxLines = 1
-                            )
-                        }
-                    )
+            if (state.speakerLabelingEnabled) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    state.availableSpeakers.forEach { speaker ->
+                        AssistChip(
+                            onClick = { onSpeakerSelected(speaker) },
+                            label = {
+                                Text(
+                                    if (speaker.id == state.activeSpeaker.id) "${speaker.label} ✓" else speaker.label,
+                                    maxLines = 1
+                                )
+                            }
+                        )
+                    }
                 }
-                TextButton(onClick = onOpenCreateSpeaker, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp)) { Text("Add") }
-                TextButton(onClick = onOpenEditSpeaker, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp)) { Text("Edit") }
-                TextButton(
-                    onClick = onDeleteSpeaker,
-                    enabled = state.activeSpeaker.role == SpeakerRole.CUSTOM,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp)
-                ) { Text("Del") }
             }
 
             if (!state.microphonePermissionGranted) {
@@ -204,7 +241,12 @@ fun ConversationScreen(
             state.liveTranscript?.let { live ->
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Live transcript · ${live.sessionMode.name.lowercase()} · ${live.speaker.label}", style = MaterialTheme.typography.titleMedium)
+                        val liveHeading = if (state.speakerLabelingEnabled) {
+                            "Live transcript · ${live.sessionMode.name.lowercase()} · ${live.speaker.label}"
+                        } else {
+                            "Live transcript · ${live.sessionMode.name.lowercase()}"
+                        }
+                        Text(liveHeading, style = MaterialTheme.typography.titleMedium)
                         Text(live.sourceText, style = MaterialTheme.typography.bodyLarge)
                         Text(live.status.name.lowercase(), style = MaterialTheme.typography.labelSmall)
                     }
@@ -242,23 +284,7 @@ fun ConversationScreen(
                 }
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Transcript", style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(
-                        onClick = onArchiveTranscript,
-                        enabled = state.segments.isNotEmpty()
-                    ) { Text("Archive") }
-                    TextButton(
-                        onClick = onShareTranscript,
-                        enabled = state.segments.isNotEmpty()
-                    ) { Text("Share") }
-                    TextButton(
-                        onClick = onClearTranscript,
-                        enabled = state.segments.isNotEmpty() || state.liveTranscript != null
-                    ) { Text("Clear") }
-                }
-            }
+            Text("Transcript", style = MaterialTheme.typography.titleMedium)
 
             Column(
                 modifier = Modifier
@@ -271,38 +297,12 @@ fun ConversationScreen(
                         segment = segment,
                         onSpeakSource = { onSpeakText(segment.sourceText, segment.sourceLanguage) },
                         onSpeakTranslated = { onSpeakText(segment.translatedText, segment.targetLanguage) },
-                        transcriptionFontScale = transcriptionFontScale
+                        transcriptionFontScale = transcriptionFontScale,
+                        showSpeakerLabelInline = state.speakerLabelingEnabled
                     )
                 }
             }
         }
-    }
-
-    state.speakerEditor?.takeIf { it.isVisible }?.let { editor ->
-        AlertDialog(
-            onDismissRequest = onDismissSpeakerEditor,
-            confirmButton = {
-                Button(onClick = onSaveSpeakerDraft) {
-                    Text(if (editor.mode.name == "CREATE") "Create" else "Save")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissSpeakerEditor) {
-                    Text("Cancel")
-                }
-            },
-            title = {
-                Text(if (editor.mode.name == "CREATE") "Add speaker" else "Edit speaker")
-            },
-            text = {
-                OutlinedTextField(
-                    value = editor.label,
-                    onValueChange = onUpdateSpeakerDraft,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Speaker name") }
-                )
-            }
-        )
     }
 }
 
@@ -363,12 +363,17 @@ fun SegmentCard(
         SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(segment.timestampMillis))
     }
     val headingLabel = segment.headingSpeakerLabel
-    val heading = if (segment.spansMultipleMinutes) {
-        "$headingLabel · $timestamp — ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(segment.endedTimestampMillis))}"
+    val timestampText = if (segment.spansMultipleMinutes) {
+        "$timestamp — ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(segment.endedTimestampMillis))}"
     } else {
-        "$headingLabel · $timestamp"
+        timestamp
     }
-    val displaySourceText = if (showSpeakerLabelInline && segment.speaker.role != SpeakerRole.ME) {
+    val heading = if (showSpeakerLabelInline && headingLabel.isNotBlank()) {
+        "$headingLabel · $timestampText"
+    } else {
+        timestampText
+    }
+    val displaySourceText = if (showSpeakerLabelInline && headingLabel.isNotBlank() && segment.speaker.role != SpeakerRole.ME) {
         "$headingLabel\n${segment.sourceText.lineSequence().joinToString("\n—\n")}".trimEnd()
     } else {
         segment.sourceText.lineSequence().joinToString("\n—\n")

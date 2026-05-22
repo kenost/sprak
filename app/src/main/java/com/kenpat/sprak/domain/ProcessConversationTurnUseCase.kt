@@ -25,7 +25,9 @@ class ProcessConversationTurnUseCase(
         sourceText: String,
         sourceLanguage: com.kenpat.sprak.data.model.AppLanguage,
         targetLanguage: com.kenpat.sprak.data.model.AppLanguage,
-        synthesizeAudio: Boolean
+        synthesizeAudio: Boolean,
+        beforeAudioPlayback: suspend () -> Unit = {},
+        afterAudioPlayback: suspend () -> Unit = {}
     ): TranscriptSegment {
         val translation = service.translateText(
             TranslationRequest(
@@ -39,7 +41,12 @@ class ProcessConversationTurnUseCase(
         if (synthesizeAudio) {
             val audioBytes = service.synthesizeSpeech(translation.translatedText, targetLanguage)
             if (audioBytes.isNotEmpty()) {
-                audioPlaybackController.play(audioBytes)
+                beforeAudioPlayback()
+                try {
+                    audioPlaybackController.play(audioBytes)
+                } finally {
+                    afterAudioPlayback()
+                }
                 audioAvailable = true
             }
         }

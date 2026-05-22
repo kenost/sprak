@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
@@ -34,15 +36,29 @@ import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import com.kenpat.sprak.data.config.AzureConfig
 import com.kenpat.sprak.data.model.AppLanguage
+import com.kenpat.sprak.data.model.SpeakerEditorState
+import com.kenpat.sprak.data.model.SpeakerRole
+import com.kenpat.sprak.data.model.SpeakerTag
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun SettingsScreen(
     state: SettingsUiState,
+    availableSpeakers: List<SpeakerTag>,
+    activeSpeaker: SpeakerTag,
+    speakerEditor: SpeakerEditorState?,
     onPermissionResult: (Boolean) -> Unit,
     onAzureConfigSaved: (AzureConfig) -> Unit,
     onLanguagePairChanged: (AppLanguage, AppLanguage) -> Unit,
     onLanguageEnabledChanged: (AppLanguage, Boolean) -> Unit,
+    onSpeakerLabelingEnabledChanged: (Boolean) -> Unit,
+    onSpeakerSelected: (SpeakerTag) -> Unit,
+    onOpenCreateSpeaker: () -> Unit,
+    onOpenEditSpeaker: () -> Unit,
+    onDeleteSpeaker: () -> Unit,
+    onUpdateSpeakerDraft: (String) -> Unit,
+    onDismissSpeakerEditor: () -> Unit,
+    onSaveSpeakerDraft: () -> Unit,
     onTranscriptionFontScaleChanged: (Float) -> Unit,
     onDeveloperOptionsChanged: (Boolean) -> Unit,
     onBack: () -> Unit
@@ -118,6 +134,42 @@ fun SettingsScreen(
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Speaker settings", style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Checkbox(
+                        checked = state.speakerLabelingEnabled,
+                        onCheckedChange = onSpeakerLabelingEnabledChanged
+                    )
+                    Text("Enable speaker labeling")
+                }
+                if (state.speakerLabelingEnabled) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        availableSpeakers.forEach { speaker ->
+                            AssistChip(
+                                onClick = { onSpeakerSelected(speaker) },
+                                label = {
+                                    Text(
+                                        if (speaker.id == activeSpeaker.id) "${speaker.label} ✓" else speaker.label,
+                                        maxLines = 1
+                                    )
+                                }
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = onOpenCreateSpeaker) { Text("Add") }
+                        TextButton(onClick = onOpenEditSpeaker) { Text("Edit") }
+                        TextButton(
+                            onClick = onDeleteSpeaker,
+                            enabled = activeSpeaker.role == SpeakerRole.CUSTOM
+                        ) { Text("Del") }
+                    }
+                }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Permissions", style = MaterialTheme.typography.titleMedium)
                 Text(if (state.microphonePermissionGranted) "Microphone permission granted" else "Microphone permission required")
@@ -134,6 +186,33 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    speakerEditor?.takeIf { it.isVisible }?.let { editor ->
+        AlertDialog(
+            onDismissRequest = onDismissSpeakerEditor,
+            confirmButton = {
+                Button(onClick = onSaveSpeakerDraft) {
+                    Text(if (editor.mode.name == "CREATE") "Create" else "Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissSpeakerEditor) {
+                    Text("Cancel")
+                }
+            },
+            title = {
+                Text(if (editor.mode.name == "CREATE") "Add speaker" else "Edit speaker")
+            },
+            text = {
+                OutlinedTextField(
+                    value = editor.label,
+                    onValueChange = onUpdateSpeakerDraft,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Speaker name") }
+                )
+            }
+        )
     }
 }
 
