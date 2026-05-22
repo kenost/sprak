@@ -132,9 +132,9 @@ data class LanguagePair(val source: AppLanguage, val target: AppLanguage)
 data class ConversationUiState(
     val mode: SessionMode = SessionMode.LISTEN,
     val languagePair: LanguagePair = LanguagePair(AppLanguage.THAI, AppLanguage.ENGLISH),
-    val availableSourceLanguages: List<AppLanguage> = AppLanguage.defaults,
-    val availableTargetLanguages: List<AppLanguage> = AppLanguage.defaults,
-    val enabledLanguages: List<AppLanguage> = AppLanguage.defaults,
+    val availableSourceLanguages: List<AppLanguage> = AppLanguage.supported,
+    val availableTargetLanguages: List<AppLanguage> = AppLanguage.supported,
+    val enabledLanguages: List<AppLanguage> = AppLanguage.supported,
     val isListening: Boolean = false,
     val isSpeaking: Boolean = false,
     val outputMode: OutputMode = OutputMode.TEXT_ONLY,

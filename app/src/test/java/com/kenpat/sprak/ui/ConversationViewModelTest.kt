@@ -1,6 +1,7 @@
 package com.kenpat.sprak.ui
 
 import com.kenpat.sprak.data.config.AzureConfig
+import com.kenpat.sprak.data.model.AppLanguage
 import com.kenpat.sprak.data.model.OutputMode
 import com.kenpat.sprak.data.model.SpeakerPresets
 import com.kenpat.sprak.data.model.TranscriptStatus
@@ -60,6 +61,24 @@ class ConversationViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
         vm.onOutputModeChanged(OutputMode.TEXT_AND_SPEECH)
         assertEquals(OutputMode.TEXT_AND_SPEECH, vm.uiState.value.outputMode)
+    }
+
+    @Test
+    fun startup_usesPersistedEnabledLanguagesForMainDropdowns() {
+        val vm = ConversationViewModel(
+            settingsPersistence = InMemorySettingsPersistence(
+                readySettings().copy(
+                    enabledLanguages = listOf(AppLanguage.SWEDISH, AppLanguage.FINNISH),
+                    languagePair = com.kenpat.sprak.data.model.LanguagePair(AppLanguage.SWEDISH, AppLanguage.FINNISH)
+                )
+            )
+        )
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(listOf(AppLanguage.SWEDISH, AppLanguage.FINNISH), vm.uiState.value.availableSourceLanguages)
+        assertEquals(listOf(AppLanguage.SWEDISH, AppLanguage.FINNISH), vm.uiState.value.availableTargetLanguages)
+        assertEquals(AppLanguage.SWEDISH, vm.uiState.value.languagePair.source)
+        assertEquals(AppLanguage.FINNISH, vm.uiState.value.languagePair.target)
     }
 
     @Test
