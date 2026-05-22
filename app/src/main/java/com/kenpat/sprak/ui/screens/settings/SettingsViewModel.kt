@@ -2,6 +2,7 @@ package com.kenpat.sprak.ui.screens.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import android.util.Log
 import com.kenpat.sprak.data.config.AzureConfig
 import com.kenpat.sprak.data.model.AppLanguage
 import com.kenpat.sprak.data.model.LanguagePair
@@ -20,7 +21,9 @@ data class SettingsUiState(
     val missingAzureFields: List<String> = AzureConfig().missingFields(),
     val microphonePermissionGranted: Boolean = false,
     val languagePair: LanguagePair = LanguagePair(AppLanguage.THAI, AppLanguage.ENGLISH),
-    val availableLanguages: List<AppLanguage> = AppLanguage.defaults,
+    val enabledLanguages: Set<AppLanguage> = AppLanguage.defaults.toSet(),
+    val availableLanguages: List<AppLanguage> = AppLanguage.supported,
+    val transcriptionFontScale: Float = 1f,
     val developerOptionsEnabled: Boolean = false,
     val saveStatusMessage: String = ""
 )
@@ -38,7 +41,12 @@ class SettingsViewModel(
     /** Loads the persisted settings into the screen state. */
     init {
         viewModelScope.launch {
-            _uiState.value = persistence.load().toUiState()
+            runCatching {
+                _uiState.value = persistence.load().toUiState()
+            }.onFailure { error ->
+                Log.e("SprakSettingsVM", "settings load failed", error)
+                _uiState.value = _uiState.value.copy(saveStatusMessage = "Settings load failed")
+            }
         }
     }
 
@@ -80,6 +88,34 @@ class SettingsViewModel(
         }
     }
 
+    fun toggleEnabledLanguage(language: AppLanguage, enabled: Boolean) {
+        val nextEnabled = if (enabled) _uiState.value.enabledLanguages + language else _uiState.value.enabledLanguages - language
+        val normalizedEnabled = nextEnabled.ifEmpty { setOf(AppLanguage.THAI, AppLanguage.ENGLISH) }
+        val adjustedPair = adjustLanguagePair(_uiState.value.languagePair, normalizedEnabled)
+        _uiState.value = _uiState.value.copy(
+            enabledLanguages = normalizedEnabled,
+            languagePair = adjustedPair,
+            saveStatusMessage = "Language list saved"
+        )
+        viewModelScope.launch {
+            val existing = persistence.load()
+            persistence.save(existing.copy(enabledLanguages = normalizedEnabled.toList(), languagePair = adjustedPair))
+        }
+    }
+
+    fun setTranscriptionFontScale(scale: Float) {
+        val normalized = scale.coerceIn(0.85f, 1.5f)
+        val next = _uiState.value.copy(
+            transcriptionFontScale = normalized,
+            saveStatusMessage = "Transcription font size saved"
+        )
+        _uiState.value = next
+        viewModelScope.launch {
+            val existing = persistence.load()
+            persistence.save(existing.copy(transcriptionFontScale = normalized))
+        }
+    }
+
     fun setDeveloperOptionsEnabled(enabled: Boolean) {
         val next = _uiState.value.copy(
             developerOptionsEnabled = enabled,
@@ -99,10 +135,19 @@ private fun PersistedSettings.toUiState(): SettingsUiState {
         isAzureConfigured = azureConfig.isReady(),
         missingAzureFields = azureConfig.missingFields(),
         microphonePermissionGranted = microphonePermissionGranted,
-        languagePair = languagePair,
-        availableLanguages = AppLanguage.defaults,
+        languagePair = adjustLanguagePair(languagePair, enabledLanguages.toSet()),
+        enabledLanguages = enabledLanguages.toSet(),
+        availableLanguages = AppLanguage.supported,
+        transcriptionFontScale = transcriptionFontScale,
         developerOptionsEnabled = developerOptionsEnabled
     )
+}
+
+private fun adjustLanguagePair(pair: LanguagePair, enabledLanguages: Set<AppLanguage>): LanguagePair {
+    if (enabledLanguages.isEmpty()) return pair
+    val source = if (pair.source in enabledLanguages) pair.source else enabledLanguages.firstOrNull() ?: AppLanguage.THAI
+    val target = if (pair.target in enabledLanguages && pair.target != source) pair.target else enabledLanguages.firstOrNull { it != source } ?: source
+    return LanguagePair(source, target)
 }
 
 private fun AzureConfig.missingFields(): List<String> {

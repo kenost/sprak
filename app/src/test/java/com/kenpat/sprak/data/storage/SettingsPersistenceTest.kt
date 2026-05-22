@@ -45,8 +45,9 @@ class SettingsPersistenceTest {
             microphonePermissionGranted = true,
             preferredOutputMode = com.kenpat.sprak.data.model.OutputMode.TEXT_AND_SPEECH,
             languagePair = LanguagePair(AppLanguage.THAI, AppLanguage.SWEDISH),
+            enabledLanguages = listOf(AppLanguage.THAI, AppLanguage.ENGLISH, AppLanguage.SWEDISH),
             speakers = listOf(
-                SpeakerTag("thai_a", "Nok", SpeakerRole.THAI_A),
+                SpeakerTag("thai_a", "Nok", SpeakerRole.SPEAKER_1),
                 SpeakerTag("custom-1", "Hotel desk", SpeakerRole.CUSTOM)
             ),
             activeSpeakerId = "thai_b",
@@ -60,6 +61,7 @@ class SettingsPersistenceTest {
         assertTrue(loaded.microphonePermissionGranted)
         assertEquals(com.kenpat.sprak.data.model.OutputMode.TEXT_AND_SPEECH, loaded.preferredOutputMode)
         assertEquals(LanguagePair(AppLanguage.THAI, AppLanguage.SWEDISH), loaded.languagePair)
+        assertEquals(listOf(AppLanguage.THAI, AppLanguage.ENGLISH, AppLanguage.SWEDISH), loaded.enabledLanguages)
         assertEquals("Hotel desk", loaded.speakers.last().label)
         assertEquals("thai_b", loaded.activeSpeakerId)
         assertTrue(loaded.developerOptionsEnabled)

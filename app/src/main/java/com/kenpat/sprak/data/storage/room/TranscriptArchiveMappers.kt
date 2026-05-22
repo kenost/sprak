@@ -48,6 +48,7 @@ private fun encodeSegments(segments: List<TranscriptSegment>): String {
             segment.translatedText,
             segment.status.name,
             segment.timestampMillis.toString(),
+            segment.endedTimestampMillis.toString(),
             segment.audioAvailable.toString()
         ).joinToString(FIELD_SEPARATOR) { field -> field.escapeArchiveField() }
     }
@@ -59,14 +60,18 @@ private fun decodeSegments(payload: String): List<TranscriptSegment> {
         .filter { it.isNotBlank() }
         .mapNotNull { record ->
             val fields = record.split(FIELD_SEPARATOR)
-            if (fields.size != 11) return@mapNotNull null
+            if (fields.size != 12) return@mapNotNull null
             runCatching {
                 TranscriptSegment(
                     id = fields[0].unescapeArchiveField(),
                     speaker = SpeakerTag(
                         id = fields[1].unescapeArchiveField(),
                         label = fields[2].unescapeArchiveField(),
-                        role = SpeakerRole.valueOf(fields[3].unescapeArchiveField())
+                        role = when (fields[3].unescapeArchiveField()) {
+                            "THAI_A" -> SpeakerRole.SPEAKER_1
+                            "THAI_B" -> SpeakerRole.SPEAKER_2
+                            else -> SpeakerRole.valueOf(fields[3].unescapeArchiveField())
+                        }
                     ),
                     sourceLanguage = AppLanguage.valueOf(fields[4].unescapeArchiveField()),
                     targetLanguage = AppLanguage.valueOf(fields[5].unescapeArchiveField()),
@@ -74,7 +79,8 @@ private fun decodeSegments(payload: String): List<TranscriptSegment> {
                     translatedText = fields[7].unescapeArchiveField(),
                     status = TranscriptStatus.valueOf(fields[8].unescapeArchiveField()),
                     timestampMillis = fields[9].unescapeArchiveField().toLong(),
-                    audioAvailable = fields[10].unescapeArchiveField().toBoolean()
+                    endedTimestampMillis = fields[10].unescapeArchiveField().toLong(),
+                    audioAvailable = fields[11].unescapeArchiveField().toBoolean()
                 )
             }.getOrNull()
         }

@@ -1,6 +1,6 @@
 # Språk
 
-Språk is a personal-use Android conversation translator focused on Thai ↔ English/Finnish/Swedish.
+Språk is a personal-use Android conversation translator for multilingual conversations.
 
 ## Phase 1
 
@@ -8,14 +8,15 @@ Språk is a personal-use Android conversation translator focused on Thai ↔ Eng
 - Push-to-talk for your own speech
 - Tap to start/stop continuous listening for remote speakers
 - Manual speaker tagging for multiple Thai/custom speakers
-- Configurable Thai/English/Finnish/Swedish language pair
+- Freely configurable source and target languages in settings
 - One-screen Jetpack Compose UI
 - Local conversation history persisted on-device
+- Text-only or text + speech output
 - Transcript clear and Android text-share export actions
 
 ## Project status
 
-This repository now includes a working Azure backend path for Speech recognition, Translator, and TTS; Android-side playback plumbing for synthesized speech; Room-backed conversation history; persisted speaker/language/output settings; and Azure config readiness UX backed by app settings/build defaults.
+The app now includes working Azure Speech recognition, Translator, and TTS paths; Android-side playback plumbing for synthesized speech; Room-backed conversation history; persisted speaker, language-pair, and output settings; legacy transcript-language restore compatibility; and Azure config readiness UX backed by app settings and build defaults. Users can choose the source and target languages independently from the settings page, and those selections drive both live recognition/translation and transcript playback.
 
 ## Modules
 
@@ -31,7 +32,7 @@ You can provide defaults at build time via Gradle properties or `local.propertie
 - `azureTranslatorKey`
 - `azureTranslatorRegion`
 
-The settings screen can also store keys/regions on-device and those saved values override blanks while still falling back to build defaults. Conversation output mode, language pair, speaker list, active speaker selection, and finalized transcript history are restored locally across launches.
+The settings screen can also store keys/regions on-device and those saved values override blanks while still falling back to build defaults. Conversation output mode, source language, target language, speaker list, active speaker selection, and finalized transcript history are restored locally across launches.
 
 ## Local verification
 

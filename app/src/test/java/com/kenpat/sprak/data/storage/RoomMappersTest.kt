@@ -17,7 +17,7 @@ class RoomMappersTest {
     fun finalTranscriptSegment_roundTripsThroughEntityMapping() {
         val segment = TranscriptSegment(
             id = "seg-1",
-            speaker = SpeakerPresets.thaiA,
+            speaker = SpeakerPresets.speaker1,
             sourceLanguage = AppLanguage.THAI,
             targetLanguage = AppLanguage.ENGLISH,
             sourceText = "สวัสดี",
@@ -59,9 +59,9 @@ class RoomMappersTest {
     fun legacyEnumLanguageNames_restoreFromExistingRoomRows() {
         val restored = TranscriptSegmentEntity(
             id = "seg-legacy-language",
-            speakerId = "thai_a",
-            speakerLabel = "Thai A",
-            speakerRole = SpeakerRole.THAI_A.name,
+            speakerId = "speaker_1",
+            speakerLabel = "Speaker 1",
+            speakerRole = SpeakerRole.SPEAKER_1.name,
             sourceLanguage = "FINNISH",
             targetLanguage = "SWEDISH",
             sourceText = "Hei",

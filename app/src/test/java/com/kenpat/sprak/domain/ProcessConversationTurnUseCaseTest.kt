@@ -28,7 +28,7 @@ class ProcessConversationTurnUseCaseTest {
     fun execute_returnsTranslatedSegmentWithoutAudio() = runTest {
         val useCase = ProcessConversationTurnUseCase(service)
         val segment = useCase.execute(
-            speaker = SpeakerPresets.thaiA,
+            speaker = SpeakerPresets.speaker1,
             sourceText = "Sawatdee",
             sourceLanguage = AppLanguage.THAI,
             targetLanguage = AppLanguage.ENGLISH,

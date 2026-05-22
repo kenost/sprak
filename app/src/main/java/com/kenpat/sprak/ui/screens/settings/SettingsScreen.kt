@@ -1,7 +1,6 @@
 package com.kenpat.sprak.ui.screens.settings
 
 import android.Manifest
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +17,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.Slider
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +42,8 @@ fun SettingsScreen(
     onPermissionResult: (Boolean) -> Unit,
     onAzureConfigSaved: (AzureConfig) -> Unit,
     onLanguagePairChanged: (AppLanguage, AppLanguage) -> Unit,
+    onLanguageEnabledChanged: (AppLanguage, Boolean) -> Unit,
+    onTranscriptionFontScaleChanged: (Float) -> Unit,
     onDeveloperOptionsChanged: (Boolean) -> Unit,
     onBack: () -> Unit
 ) {
@@ -76,10 +78,42 @@ fun SettingsScreen(
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Languages", style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LanguageDropdown(label = "From", selected = state.languagePair.source, options = state.availableLanguages, onSelected = { onLanguagePairChanged(it, state.languagePair.target) }, modifier = Modifier.weight(1f))
-                    LanguageDropdown(label = "To", selected = state.languagePair.target, options = state.availableLanguages, onSelected = { onLanguagePairChanged(state.languagePair.source, it) }, modifier = Modifier.weight(1f))
+                Text("Enable the languages you want available in the source and target pickers.")
+                state.availableLanguages.forEach { language ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(language.label)
+                        Checkbox(
+                            checked = language in state.enabledLanguages,
+                            onCheckedChange = { checked -> onLanguageEnabledChanged(language, checked) }
+                        )
+                    }
                 }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Transcription", style = MaterialTheme.typography.titleMedium)
+                Text("Font size affects transcript chips in the conversation view.")
+                LanguageDropdown(
+                    label = "Source language",
+                    selected = state.languagePair.source,
+                    options = state.enabledLanguages.toList(),
+                    onSelected = { onLanguagePairChanged(it, state.languagePair.target) }
+                )
+                LanguageDropdown(
+                    label = "Target language",
+                    selected = state.languagePair.target,
+                    options = state.enabledLanguages.filter { it != state.languagePair.source },
+                    onSelected = { onLanguagePairChanged(state.languagePair.source, it) }
+                )
+                Slider(
+                    value = state.transcriptionFontScale,
+                    onValueChange = { onTranscriptionFontScaleChanged(it) },
+                    valueRange = 0.85f..1.5f,
+                    steps = 12
+                )
+                Text("${(state.transcriptionFontScale * 100).toInt()}%")
             }
         }
 
@@ -114,16 +148,22 @@ private fun LanguageDropdown(
     var expanded by remember { mutableStateOf(false) }
     Column(modifier = modifier) {
         Text(label, style = MaterialTheme.typography.labelLarge)
-        OutlinedTextField(
-            value = selected.label,
-            onValueChange = {},
-            readOnly = true,
-            modifier = Modifier.fillMaxWidth().clickable { expanded = true },
-            trailingIcon = { Text("▾") }
-        )
+        Button(
+            onClick = { expanded = !expanded },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = options.isNotEmpty()
+        ) {
+            Text(if (options.isNotEmpty()) selected.label else "No languages enabled")
+        }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { language ->
-                DropdownMenuItem(text = { Text(language.label) }, onClick = { expanded = false; onSelected(language) })
+                DropdownMenuItem(
+                    text = { Text(language.label) },
+                    onClick = {
+                        expanded = false
+                        onSelected(language)
+                    }
+                )
             }
         }
     }

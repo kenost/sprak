@@ -117,7 +117,8 @@ class ConversationStateMachine {
         sourceText: String,
         status: TranscriptStatus,
         sourceLanguage: AppLanguage = state.languagePair.source,
-        targetLanguage: AppLanguage = state.languagePair.target
+        targetLanguage: AppLanguage = state.languagePair.target,
+        startedTimestampMillis: Long = System.currentTimeMillis()
     ): ConversationUiState {
         if (sourceText.isBlank()) return state
 
@@ -129,7 +130,8 @@ class ConversationStateMachine {
                 sourceLanguage = sourceLanguage,
                 targetLanguage = targetLanguage,
                 sourceText = sourceText,
-                status = status
+                status = status,
+                startedTimestampMillis = startedTimestampMillis
             ),
             statusMessage = when (status) {
                 TranscriptStatus.PARTIAL -> "Listening… ${speaker.label}"

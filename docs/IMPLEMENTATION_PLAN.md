@@ -11,7 +11,7 @@
 - Azure TTS REST integration with Android playback
 - Azure Speech SDK microphone capture controller
 - Audio capture event pipeline from partial/final transcripts into translation turns
-- Language-pair selectors for Thai/English/Finnish/Swedish with settings persistence and legacy transcript-language restore compatibility
+- Source and target language selectors with settings persistence and legacy transcript-language restore compatibility
 - Runtime permission hardening: capture is stopped when microphone permission is revoked and live capture buttons are disabled until permission is granted
 - Azure config readiness surfaced on the conversation screen; live capture is blocked until Speech + Translator config is ready and stopped if config becomes incomplete
 - Settings screen reports exactly which Azure fields are missing
@@ -25,6 +25,7 @@
 ## Still to implement next
 - Execute `docs/DEVICE_TEST_PLAN.md` on Android hardware/emulator
 - First-device install/polish pass
+- Any follow-up polish that falls out of device validation
 
 ## Local verification status
 Local verification is passing with local Gradle 8.9. Use `scripts/verify-local.sh` to run `git diff --check`, helper script syntax checks, `:app:testDebugUnitTest`, `:app:assembleDebug`, and APK SHA-256 output. The latest debug APK is `app/build/outputs/apk/debug/app-debug.apk` (71 MB, latest SHA-256 `0c516976c070820bdc05f1c38694154961ecc69ebef9c64a08d4e091e57a90ac`). Device/emulator-backed Android tests still depend on an attached runtime target.

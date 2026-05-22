@@ -217,7 +217,7 @@ class ConversationViewModelPipelineTest {
 
         assertEquals(true, exportText.contains("Språk transcript"))
         assertEquals(true, exportText.contains("Thai → English"))
-        assertEquals(true, exportText.contains("Thai A · Thai → English · final"))
+        assertEquals(true, exportText.contains("Spkr 1 · Thai → English · final"))
         assertEquals(true, exportText.contains("[stub:en] Hello"))
     }
 
@@ -275,9 +275,9 @@ class ConversationViewModelPipelineTest {
         vm.deleteSelectedSpeaker()
         advanceUntilIdle()
 
-        assertEquals(SpeakerPresets.thaiA, vm.uiState.value.activeSpeaker)
+        assertEquals(SpeakerPresets.speaker1, vm.uiState.value.activeSpeaker)
         assertEquals(false, vm.uiState.value.availableSpeakers.contains(customSpeaker))
-        assertEquals(SpeakerPresets.thaiA.id, settingsPersistence.load().activeSpeakerId)
+        assertEquals(SpeakerPresets.speaker1.id, settingsPersistence.load().activeSpeakerId)
         assertEquals(false, settingsPersistence.load().speakers.contains(customSpeaker))
     }
 
@@ -288,7 +288,7 @@ class ConversationViewModelPipelineTest {
 
         vm.deleteSelectedSpeaker()
 
-        assertEquals(SpeakerPresets.thaiA, vm.uiState.value.activeSpeaker)
+        assertEquals(SpeakerPresets.speaker1, vm.uiState.value.activeSpeaker)
         assertEquals(SpeakerPresets.defaultRemoteSpeakers, vm.uiState.value.availableSpeakers)
         assertEquals("Default speakers cannot be deleted", vm.uiState.value.statusMessage)
     }
@@ -299,7 +299,7 @@ class ConversationViewModelPipelineTest {
         advanceUntilIdle()
 
         vm.openCreateSpeaker()
-        vm.updateSpeakerDraft("thai a")
+        vm.updateSpeakerDraft("Spkr 1")
         vm.saveSpeakerDraft()
 
         assertEquals(SpeakerPresets.defaultRemoteSpeakers, vm.uiState.value.availableSpeakers)

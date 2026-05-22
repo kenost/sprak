@@ -28,6 +28,7 @@ import com.kenpat.sprak.data.storage.PersistedSettings
 import com.kenpat.sprak.data.storage.SettingsPersistence
 import com.kenpat.sprak.domain.ConversationStateMachine
 import com.kenpat.sprak.domain.ProcessConversationTurnUseCase
+import android.util.Log
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -71,26 +72,33 @@ class ConversationViewModel(
      */
     init {
         viewModelScope.launch {
-            val settings = settingsPersistence.load()
-            val history = historyRepository.loadHistory()
-            val activeSpeaker = resolveSpeaker(settings.activeSpeakerId, settings.speakers)
-            val availableSpeakers = settings.speakers.map { speaker ->
-                when {
-                    speaker.id == activeSpeaker.id -> activeSpeaker
-                    speaker.label == activeSpeaker.label -> activeSpeaker
-                    else -> speaker
+            runCatching {
+                val settings = settingsPersistence.load()
+                val history = historyRepository.loadHistory()
+                val activeSpeaker = resolveSpeaker(settings.activeSpeakerId, settings.speakers)
+                val availableSpeakers = settings.speakers.map { speaker ->
+                    when {
+                        speaker.id == activeSpeaker.id -> activeSpeaker
+                        speaker.label == activeSpeaker.label -> activeSpeaker
+                        else -> speaker
+                    }
                 }
+                _uiState.value = _uiState.value.copy(
+                    outputMode = settings.preferredOutputMode,
+                    languagePair = settings.languagePair,
+                    availableSourceLanguages = settings.enabledLanguages,
+                    availableTargetLanguages = settings.enabledLanguages,
+                    microphonePermissionGranted = settings.microphonePermissionGranted,
+                    azureConfigReady = settings.azureConfig.isReady(),
+                    activeSpeaker = activeSpeaker,
+                    availableSpeakers = availableSpeakers,
+                    segments = history,
+                    statusMessage = initialStatusMessage(settings)
+                )
+            }.onFailure { error ->
+                logError("startup initialization failed", error)
+                _uiState.value = _uiState.value.copy(statusMessage = "Startup initialization failed")
             }
-            _uiState.value = _uiState.value.copy(
-                outputMode = settings.preferredOutputMode,
-                languagePair = settings.languagePair,
-                microphonePermissionGranted = settings.microphonePermissionGranted,
-                azureConfigReady = settings.azureConfig.isReady(),
-                activeSpeaker = activeSpeaker,
-                availableSpeakers = availableSpeakers,
-                segments = history,
-                statusMessage = initialStatusMessage(settings)
-            )
         }
     }
 
@@ -200,7 +208,7 @@ class ConversationViewModel(
         }
 
         val updatedSpeakers = current.availableSpeakers.filterNot { it.id == current.activeSpeaker.id }
-        val nextActiveSpeaker = updatedSpeakers.firstOrNull() ?: SpeakerPresets.thaiA
+        val nextActiveSpeaker = updatedSpeakers.firstOrNull() ?: SpeakerPresets.speaker1
         _uiState.value = current.copy(
             availableSpeakers = updatedSpeakers,
             activeSpeaker = nextActiveSpeaker,
@@ -276,7 +284,8 @@ class ConversationViewModel(
             mode = current.mode,
             speaker = speaker,
             sourceText = text,
-            status = TranscriptStatus.PARTIAL
+            status = TranscriptStatus.PARTIAL,
+            startedTimestampMillis = current.liveTranscript?.startedTimestampMillis ?: System.currentTimeMillis()
         )
     }
 
@@ -451,6 +460,7 @@ class ConversationViewModel(
         targetLanguage: AppLanguage,
         text: String
     ) {
+        val now = System.currentTimeMillis()
         val pendingSegment = TranscriptSegment(
             id = UUID.randomUUID().toString(),
             speaker = speaker,
@@ -459,7 +469,8 @@ class ConversationViewModel(
             sourceText = text,
             translatedText = "Translating…",
             status = TranscriptStatus.PROCESSING,
-            timestampMillis = System.currentTimeMillis(),
+            timestampMillis = now,
+            endedTimestampMillis = now,
             audioAvailable = false
         )
         val synthesizeAudio = _uiState.value.outputMode == OutputMode.TEXT_AND_SPEECH
@@ -479,7 +490,11 @@ class ConversationViewModel(
                     synthesizeAudio = synthesizeAudio
                 )
             }.onSuccess { segment ->
-                val completedSegment = segment.copy(id = pendingSegment.id)
+                val completedSegment = segment.copy(
+                    id = pendingSegment.id,
+                    timestampMillis = pendingSegment.timestampMillis,
+                    endedTimestampMillis = maxOf(segment.endedTimestampMillis, pendingSegment.timestampMillis)
+                )
                 historyRepository.append(completedSegment)
                 _uiState.value = _uiState.value.copy(
                     segments = replaceSegment(_uiState.value.segments, completedSegment),
@@ -528,7 +543,13 @@ class ConversationViewModel(
     }
 
     private fun resolveSpeaker(activeSpeakerId: String, speakers: List<SpeakerTag>): SpeakerTag {
-        return speakers.firstOrNull { it.id == activeSpeakerId } ?: SpeakerPresets.thaiA
+        return speakers.firstOrNull { it.id == activeSpeakerId }
+            ?: speakers.firstOrNull()
+            ?: SpeakerPresets.speaker1
+    }
+
+    private fun logError(message: String, error: Throwable) {
+        Log.e("SprakConversationVM", message, error)
     }
 
     private fun initialStatusMessage(settings: PersistedSettings): String {

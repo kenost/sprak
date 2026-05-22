@@ -21,8 +21,10 @@ data class PersistedSettings(
     val microphonePermissionGranted: Boolean = false,
     val preferredOutputMode: OutputMode = OutputMode.TEXT_ONLY,
     val languagePair: LanguagePair = LanguagePair(AppLanguage.THAI, AppLanguage.ENGLISH),
+    val enabledLanguages: List<AppLanguage> = AppLanguage.defaults,
     val speakers: List<SpeakerTag> = SpeakerPresets.defaultRemoteSpeakers,
-    val activeSpeakerId: String = SpeakerPresets.thaiA.id,
+    val activeSpeakerId: String = SpeakerPresets.speaker1.id,
+    val transcriptionFontScale: Float = 1f,
     val developerOptionsEnabled: Boolean = false
 )
 
@@ -78,8 +80,9 @@ class AndroidSettingsPersistence(
             speakers = SpeakerListCodec.decode(
                 sharedPreferences.getString(KEY_SPEAKERS, null)
             ),
-            activeSpeakerId = sharedPreferences.getString(KEY_ACTIVE_SPEAKER_ID, SpeakerPresets.thaiA.id)
-                ?: SpeakerPresets.thaiA.id,
+            activeSpeakerId = sharedPreferences.getString(KEY_ACTIVE_SPEAKER_ID, SpeakerPresets.speaker1.id)
+                ?: SpeakerPresets.speaker1.id,
+            transcriptionFontScale = sharedPreferences.getFloat(KEY_TRANSCRIPTION_FONT_SCALE, 1f).coerceIn(0.85f, 1.5f),
             developerOptionsEnabled = sharedPreferences.getBoolean(KEY_DEVELOPER_OPTIONS_ENABLED, false)
         )
     }
@@ -99,6 +102,7 @@ class AndroidSettingsPersistence(
             .putString(KEY_TARGET_LANGUAGE, settings.languagePair.target.code)
             .putString(KEY_SPEAKERS, SpeakerListCodec.encode(normalizedSpeakers))
             .putString(KEY_ACTIVE_SPEAKER_ID, settings.activeSpeakerId)
+            .putFloat(KEY_TRANSCRIPTION_FONT_SCALE, settings.transcriptionFontScale.coerceIn(0.85f, 1.5f))
             .putBoolean(KEY_DEVELOPER_OPTIONS_ENABLED, settings.developerOptionsEnabled)
             .apply()
     }
@@ -115,6 +119,7 @@ class AndroidSettingsPersistence(
         const val KEY_TARGET_LANGUAGE = "conversation.targetLanguage"
         const val KEY_SPEAKERS = "conversation.speakers"
         const val KEY_ACTIVE_SPEAKER_ID = "conversation.activeSpeakerId"
+        const val KEY_TRANSCRIPTION_FONT_SCALE = "ui.transcriptionFontScale"
         const val KEY_DEVELOPER_OPTIONS_ENABLED = "ui.developerOptionsEnabled"
     }
 }
@@ -141,7 +146,7 @@ object SpeakerListCodec {
                     SpeakerTag(
                         id = parts[0].decodeBase64Field(),
                         label = parts[1].decodeBase64Field(),
-                        role = SpeakerRole.valueOf(parts[2].decodeBase64Field())
+                        role = SpeakerRole.fromName(parts[2].decodeBase64Field())
                     )
                 }.getOrNull()
             }

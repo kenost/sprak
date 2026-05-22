@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -22,6 +23,19 @@ import kotlinx.coroutines.runBlocking
 import java.io.IOException
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "sprak_settings")
+
+/** Encodes and decodes enabled language lists for persistence. */
+object LanguageListCodec {
+    fun encode(languages: List<AppLanguage>): String = languages.joinToString(",") { it.code }
+
+    fun decode(encoded: String?): List<AppLanguage> {
+        if (encoded.isNullOrBlank()) return AppLanguage.defaults
+        return encoded.split(',')
+            .map { AppLanguage.fromCode(it) }
+            .distinctBy { it.code }
+            .ifEmpty { AppLanguage.defaults }
+    }
+}
 
 /**
  * DataStore-backed settings store used on device so app preferences survive restarts.
@@ -56,8 +70,10 @@ class DataStoreSettingsPersistence(
                         source = AppLanguage.fromCode(prefs[Keys.sourceLanguage]),
                         target = AppLanguage.fromCode(prefs[Keys.targetLanguage])
                     ),
+                    enabledLanguages = LanguageListCodec.decode(prefs[Keys.enabledLanguages]),
                     speakers = SpeakerListCodec.decode(prefs[Keys.speakers]),
-                    activeSpeakerId = prefs[Keys.activeSpeakerId] ?: SpeakerPresets.thaiA.id,
+                    activeSpeakerId = prefs[Keys.activeSpeakerId] ?: SpeakerPresets.speaker1.id,
+                    transcriptionFontScale = prefs[Keys.transcriptionFontScale] ?: 1f,
                     developerOptionsEnabled = prefs[Keys.developerOptionsEnabled] ?: false
                 )
             }
@@ -76,8 +92,10 @@ class DataStoreSettingsPersistence(
                 prefs[Keys.preferredOutputMode] = settings.preferredOutputMode.name
                 prefs[Keys.sourceLanguage] = settings.languagePair.source.code
                 prefs[Keys.targetLanguage] = settings.languagePair.target.code
+                prefs[Keys.enabledLanguages] = LanguageListCodec.encode(settings.enabledLanguages)
                 prefs[Keys.speakers] = SpeakerListCodec.encode(settings.speakers)
                 prefs[Keys.activeSpeakerId] = settings.activeSpeakerId
+                prefs[Keys.transcriptionFontScale] = settings.transcriptionFontScale
                 prefs[Keys.developerOptionsEnabled] = settings.developerOptionsEnabled
             }
         }
@@ -92,8 +110,10 @@ class DataStoreSettingsPersistence(
         val preferredOutputMode = stringPreferencesKey("preferred_output_mode")
         val sourceLanguage = stringPreferencesKey("source_language")
         val targetLanguage = stringPreferencesKey("target_language")
+        val enabledLanguages = stringPreferencesKey("enabled_languages")
         val speakers = stringPreferencesKey("speakers")
         val activeSpeakerId = stringPreferencesKey("active_speaker_id")
+        val transcriptionFontScale = floatPreferencesKey("transcription_font_scale")
         val developerOptionsEnabled = booleanPreferencesKey("developer_options_enabled")
     }
 

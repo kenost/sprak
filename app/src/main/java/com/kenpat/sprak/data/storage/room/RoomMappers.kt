@@ -28,7 +28,11 @@ fun TranscriptSegmentEntity.toModel(): TranscriptSegment {
         speaker = SpeakerTag(
             id = speakerId,
             label = speakerLabel,
-            role = SpeakerRole.valueOf(speakerRole)
+            role = when (speakerRole) {
+                "THAI_A" -> SpeakerRole.SPEAKER_1
+                "THAI_B" -> SpeakerRole.SPEAKER_2
+                else -> SpeakerRole.valueOf(speakerRole)
+            }
         ),
         sourceLanguage = AppLanguage.valueOf(sourceLanguage),
         targetLanguage = AppLanguage.valueOf(targetLanguage),

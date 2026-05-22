@@ -3,6 +3,7 @@ package com.kenpat.sprak
 import android.Manifest
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -65,6 +66,7 @@ class MainActivity : ComponentActivity() {
      * conversation, archive, and settings screens.
      */
     override fun onCreate(savedInstanceState: Bundle?) {
+        Log.i("SprakMainActivity", "onCreate start")
         super.onCreate(savedInstanceState)
         setContent {
             val state by viewModel.uiState.collectAsState()
@@ -89,6 +91,7 @@ class MainActivity : ComponentActivity() {
             }
 
             SprakTheme {
+                Log.d("SprakMainActivity", "Compose content entered")
                 when {
                     showArchive && openArchiveId == null -> {
                         TranscriptArchiveListScreen(
@@ -118,6 +121,8 @@ class MainActivity : ComponentActivity() {
                             },
                             onAzureConfigSaved = settingsViewModel::updateAzureConfig,
                             onLanguagePairChanged = settingsViewModel::setLanguagePair,
+                            onLanguageEnabledChanged = settingsViewModel::toggleEnabledLanguage,
+                            onTranscriptionFontScaleChanged = settingsViewModel::setTranscriptionFontScale,
                             onDeveloperOptionsChanged = settingsViewModel::setDeveloperOptionsEnabled,
                             onBack = { showSettings = false }
                         )
@@ -163,6 +168,7 @@ class MainActivity : ComponentActivity() {
 
     /** Starts a system share intent for the exported transcript text. */
     private fun shareTranscript(text: String) {
+        Log.d("SprakMainActivity", "shareTranscript requested, length=${'$'}{text.length}")
         if (text.isBlank()) return
 
         val intent = Intent(Intent.ACTION_SEND).apply {

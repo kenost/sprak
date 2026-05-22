@@ -26,16 +26,16 @@ class ConversationStateMachineTest {
     fun toggleListening_startsListeningWhenPermissionGranted() {
         val next = machine.toggleListening(ConversationUiState(microphonePermissionGranted = true))
         assertTrue(next.isListening)
-        assertEquals("Listening for Thai A", next.statusMessage)
+        assertEquals("Listening for Spkr 1", next.statusMessage)
     }
 
     @Test
     fun selectSpeaker_updatesActiveSpeaker() {
         val next = machine.selectSpeaker(
             ConversationUiState(microphonePermissionGranted = true),
-            SpeakerPresets.thaiB
+            SpeakerPresets.speaker2
         )
-        assertEquals(SpeakerPresets.thaiB, next.activeSpeaker)
+        assertEquals(SpeakerPresets.speaker2, next.activeSpeaker)
     }
 
     @Test
@@ -83,7 +83,7 @@ class ConversationStateMachineTest {
         val partial = machine.upsertLiveTranscript(
             state = ConversationUiState(microphonePermissionGranted = true),
             mode = SessionMode.LISTEN,
-            speaker = SpeakerPresets.thaiA,
+            speaker = SpeakerPresets.speaker1,
             sourceText = "sa",
             status = TranscriptStatus.PARTIAL
         )

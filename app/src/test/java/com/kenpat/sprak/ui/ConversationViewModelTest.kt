@@ -37,8 +37,8 @@ class ConversationViewModelTest {
     fun speakerSelection_updatesState() {
         val vm = ConversationViewModel()
         dispatcher.scheduler.advanceUntilIdle()
-        vm.onSpeakerSelected(SpeakerPresets.thaiB)
-        assertEquals(SpeakerPresets.thaiB, vm.uiState.value.activeSpeaker)
+        vm.onSpeakerSelected(SpeakerPresets.speaker2)
+        assertEquals(SpeakerPresets.speaker2, vm.uiState.value.activeSpeaker)
     }
 
     @Test

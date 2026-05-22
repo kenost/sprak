@@ -1,11 +1,13 @@
 package com.kenpat.sprak.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -38,7 +40,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -47,6 +52,7 @@ import com.kenpat.sprak.data.model.AppLanguage
 import com.kenpat.sprak.data.model.ConversationUiState
 import com.kenpat.sprak.data.model.OutputMode
 import com.kenpat.sprak.data.model.SpeakerRole
+import com.kenpat.sprak.data.model.SpeakerTag
 import com.kenpat.sprak.data.model.TranscriptSegment
 
 /**
@@ -58,7 +64,7 @@ import com.kenpat.sprak.data.model.TranscriptSegment
 fun ConversationScreen(
     state: ConversationUiState,
     onToggleListening: () -> Unit,
-    onSpeakerSelected: (com.kenpat.sprak.data.model.SpeakerTag) -> Unit,
+    onSpeakerSelected: (SpeakerTag) -> Unit,
     onOutputModeChanged: (OutputMode) -> Unit,
     onSourceLanguageChanged: (AppLanguage) -> Unit,
     onTargetLanguageChanged: (AppLanguage) -> Unit,
@@ -79,6 +85,7 @@ fun ConversationScreen(
     onClearTranscript: () -> Unit,
     onShareTranscript: () -> Unit,
     onSpeakText: (String, AppLanguage) -> Unit,
+    transcriptionFontScale: Float = 1f,
     showDeveloperOptions: Boolean = false
 ) {
     var demoText by remember { mutableStateOf("") }
@@ -138,16 +145,13 @@ fun ConversationScreen(
                 )
             }
 
-            val activeSpeakerLabel = state.availableSpeakers.firstOrNull { it.id == state.activeSpeaker.id }?.label
-                ?: state.availableSpeakers.firstOrNull { it.label == state.activeSpeaker.label }?.label
-                ?: state.activeSpeaker.label
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 state.availableSpeakers.forEach { speaker ->
                     AssistChip(
                         onClick = { onSpeakerSelected(speaker) },
                         label = {
                             Text(
-                                if (speaker.id == state.activeSpeaker.id || speaker.label == activeSpeakerLabel) "${speaker.label} ✓" else speaker.label,
+                                if (speaker.id == state.activeSpeaker.id) "${speaker.label} ✓" else speaker.label,
                                 maxLines = 1
                             )
                         }
@@ -266,7 +270,8 @@ fun ConversationScreen(
                     SegmentCard(
                         segment = segment,
                         onSpeakSource = { onSpeakText(segment.sourceText, segment.sourceLanguage) },
-                        onSpeakTranslated = { onSpeakText(segment.translatedText, segment.targetLanguage) }
+                        onSpeakTranslated = { onSpeakText(segment.translatedText, segment.targetLanguage) },
+                        transcriptionFontScale = transcriptionFontScale
                     )
                 }
             }
@@ -350,25 +355,39 @@ private fun LanguageDropdown(
 fun SegmentCard(
     segment: TranscriptSegment,
     onSpeakSource: () -> Unit,
-    onSpeakTranslated: () -> Unit
+    onSpeakTranslated: () -> Unit,
+    transcriptionFontScale: Float = 1f,
+    showSpeakerLabelInline: Boolean = true
 ) {
     val timestamp = remember(segment.timestampMillis) {
         SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(segment.timestampMillis))
     }
-    val languageLabel = "${segment.sourceLanguage.label.take(2)}→${segment.targetLanguage.label.take(2)}"
-
+    val heading = if (segment.spansMultipleMinutes) {
+        "${segment.speaker.label} · $timestamp — ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(segment.endedTimestampMillis))}"
+    } else {
+        "${segment.speaker.label} · $timestamp"
+    }
+    val displaySourceText = if (showSpeakerLabelInline && segment.speaker.role != SpeakerRole.ME) {
+        "${segment.speaker.label}\n${segment.sourceText.lineSequence().joinToString("\n—\n")}"
+    } else {
+        segment.sourceText.lineSequence().joinToString("\n—\n")
+    }
+    val displayTranslatedText = segment.translatedText.lineSequence().joinToString("\n—\n")
+    val textStyle = MaterialTheme.typography.bodyLarge.copy(
+        fontSize = MaterialTheme.typography.bodyLarge.fontSize * transcriptionFontScale
+    )
+    val translatedStyle = MaterialTheme.typography.bodyMedium.copy(
+        fontSize = MaterialTheme.typography.bodyLarge.fontSize * transcriptionFontScale
+    )
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("${segment.speaker.label} · $languageLabel", style = MaterialTheme.typography.labelLarge)
-                Text(timestamp, style = MaterialTheme.typography.labelSmall)
-            }
+            Text(heading, style = MaterialTheme.typography.labelLarge)
             SelectionContainer {
-                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            segment.sourceText,
-                            style = MaterialTheme.typography.bodyLarge,
+                            displaySourceText,
+                            style = textStyle,
                             modifier = Modifier.weight(1f)
                         )
                         IconButton(onClick = onSpeakSource) {
@@ -377,8 +396,8 @@ fun SegmentCard(
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            segment.translatedText,
-                            style = MaterialTheme.typography.bodyMedium,
+                            displayTranslatedText,
+                            style = translatedStyle,
                             modifier = Modifier.weight(1f)
                         )
                         IconButton(onClick = onSpeakTranslated) {
