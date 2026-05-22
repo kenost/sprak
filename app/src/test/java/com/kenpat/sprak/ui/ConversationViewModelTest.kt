@@ -5,6 +5,7 @@ import com.kenpat.sprak.data.model.AppLanguage
 import com.kenpat.sprak.data.model.OutputMode
 import com.kenpat.sprak.data.model.SpeakerPresets
 import com.kenpat.sprak.data.model.TranscriptStatus
+import com.kenpat.sprak.data.service.AudioPlaybackController
 import com.kenpat.sprak.data.storage.InMemorySettingsPersistence
 import com.kenpat.sprak.data.storage.PersistedSettings
 import com.kenpat.sprak.ui.screens.ConversationViewModel
@@ -23,6 +24,15 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConversationViewModelTest {
     private val dispatcher = StandardTestDispatcher()
+
+    private class RecordingPlaybackController : AudioPlaybackController {
+        var plays = 0
+        override suspend fun play(audioBytes: ByteArray, fileExtension: String) {
+            plays += 1
+        }
+
+        override suspend fun stop() = Unit
+    }
 
     @Before
     fun setup() {

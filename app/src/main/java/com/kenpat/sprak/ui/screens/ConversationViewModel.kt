@@ -339,11 +339,9 @@ class ConversationViewModel(
                     synthesizeAudio = true
                 )
             }.onSuccess { segment ->
-                if (wasListening) {
-                    startAudioCapture(SessionMode.LISTEN)
-                }
                 _uiState.value = _uiState.value.copy(
-                    isListening = if (wasListening) true else _uiState.value.isListening,
+                    isListening = false,
+                    isSpeaking = false,
                     statusMessage = if (segment.audioAvailable) {
                         "Playing ${language.label} text"
                     } else {
@@ -351,11 +349,9 @@ class ConversationViewModel(
                     }
                 )
             }.onFailure { error ->
-                if (wasListening) {
-                    startAudioCapture(SessionMode.LISTEN)
-                }
                 _uiState.value = _uiState.value.copy(
-                    isListening = if (wasListening) true else _uiState.value.isListening,
+                    isListening = false,
+                    isSpeaking = false,
                     statusMessage = "[playback] ${error.message ?: "failed"}"
                 )
             }
