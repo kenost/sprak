@@ -68,17 +68,18 @@ class ConversationViewModelTest {
         val vm = ConversationViewModel(
             settingsPersistence = InMemorySettingsPersistence(
                 readySettings().copy(
-                    enabledLanguages = listOf(AppLanguage.SWEDISH, AppLanguage.FINNISH),
-                    languagePair = com.kenpat.sprak.data.model.LanguagePair(AppLanguage.SWEDISH, AppLanguage.FINNISH)
+                    enabledLanguages = listOf(AppLanguage.fromCode("bg"), AppLanguage.ENGLISH),
+                    languagePair = com.kenpat.sprak.data.model.LanguagePair(AppLanguage.fromCode("bg"), AppLanguage.ENGLISH)
                 )
             )
         )
         dispatcher.scheduler.advanceUntilIdle()
 
-        assertEquals(listOf(AppLanguage.SWEDISH, AppLanguage.FINNISH), vm.uiState.value.availableSourceLanguages)
-        assertEquals(listOf(AppLanguage.SWEDISH, AppLanguage.FINNISH), vm.uiState.value.availableTargetLanguages)
-        assertEquals(AppLanguage.SWEDISH, vm.uiState.value.languagePair.source)
-        assertEquals(AppLanguage.FINNISH, vm.uiState.value.languagePair.target)
+        val bulgarian = AppLanguage.fromCode("bg")
+        assertEquals(listOf(bulgarian, AppLanguage.ENGLISH), vm.uiState.value.availableSourceLanguages)
+        assertEquals(listOf(bulgarian, AppLanguage.ENGLISH), vm.uiState.value.availableTargetLanguages)
+        assertEquals(bulgarian, vm.uiState.value.languagePair.source)
+        assertEquals(AppLanguage.ENGLISH, vm.uiState.value.languagePair.target)
     }
 
     @Test

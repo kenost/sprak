@@ -21,7 +21,7 @@ data class PersistedSettings(
     val microphonePermissionGranted: Boolean = false,
     val preferredOutputMode: OutputMode = OutputMode.TEXT_ONLY,
     val languagePair: LanguagePair = LanguagePair(AppLanguage.THAI, AppLanguage.ENGLISH),
-    val enabledLanguages: List<AppLanguage> = AppLanguage.defaults,
+    val enabledLanguages: List<AppLanguage> = AppLanguage.supported,
     val speakers: List<SpeakerTag> = SpeakerPresets.defaultRemoteSpeakers,
     val activeSpeakerId: String = SpeakerPresets.speaker1.id,
     val transcriptionFontScale: Float = 1f,

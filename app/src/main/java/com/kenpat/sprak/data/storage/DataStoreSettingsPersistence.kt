@@ -29,11 +29,11 @@ object LanguageListCodec {
     fun encode(languages: List<AppLanguage>): String = languages.joinToString(",") { it.code }
 
     fun decode(encoded: String?): List<AppLanguage> {
-        if (encoded.isNullOrBlank()) return AppLanguage.defaults
+        if (encoded.isNullOrBlank()) return AppLanguage.supported
         return encoded.split(',')
             .map { AppLanguage.fromCode(it) }
             .distinctBy { it.code }
-            .ifEmpty { AppLanguage.defaults }
+            .ifEmpty { AppLanguage.supported }
     }
 }
 
