@@ -400,6 +400,8 @@ class ConversationViewModel(
             current.languagePair.source
         }
 
+        _uiState.value = _uiState.value.copy(liveTranscript = null)
+
         audioCaptureController.startCapture(
             AudioCaptureRequest(
                 sessionMode = sessionMode,
@@ -430,7 +432,8 @@ class ConversationViewModel(
                     sourceText = event.text,
                     status = TranscriptStatus.PARTIAL,
                     sourceLanguage = event.sourceLanguage,
-                    targetLanguage = targetLanguage
+                    targetLanguage = targetLanguage,
+                    startedTimestampMillis = _uiState.value.liveTranscript?.startedTimestampMillis ?: System.currentTimeMillis()
                 )
             }
             is AudioCaptureEvent.FinalTranscript -> {
@@ -442,7 +445,8 @@ class ConversationViewModel(
                     sourceText = event.text,
                     status = TranscriptStatus.FINAL,
                     sourceLanguage = event.sourceLanguage,
-                    targetLanguage = targetLanguage
+                    targetLanguage = targetLanguage,
+                    startedTimestampMillis = _uiState.value.liveTranscript?.startedTimestampMillis ?: System.currentTimeMillis()
                 )
                 processFinalTranscript(event.speaker, event.sourceLanguage, targetLanguage, event.text)
             }
@@ -471,7 +475,8 @@ class ConversationViewModel(
             status = TranscriptStatus.PROCESSING,
             timestampMillis = now,
             endedTimestampMillis = now,
-            audioAvailable = false
+            audioAvailable = false,
+            headingSpeakerLabel = speaker.label
         )
         val synthesizeAudio = _uiState.value.outputMode == OutputMode.TEXT_AND_SPEECH
         _uiState.value = _uiState.value.copy(
@@ -493,7 +498,8 @@ class ConversationViewModel(
                 val completedSegment = segment.copy(
                     id = pendingSegment.id,
                     timestampMillis = pendingSegment.timestampMillis,
-                    endedTimestampMillis = maxOf(segment.endedTimestampMillis, pendingSegment.timestampMillis)
+                    endedTimestampMillis = maxOf(segment.endedTimestampMillis, pendingSegment.timestampMillis),
+                    headingSpeakerLabel = pendingSegment.headingSpeakerLabel
                 )
                 historyRepository.append(completedSegment)
                 _uiState.value = _uiState.value.copy(
@@ -504,7 +510,8 @@ class ConversationViewModel(
             }.onFailure { error ->
                 val failedSegment = pendingSegment.copy(
                     translatedText = error.message ?: "Failed to process turn",
-                    status = TranscriptStatus.FAILED
+                    status = TranscriptStatus.FAILED,
+                    headingSpeakerLabel = pendingSegment.headingSpeakerLabel
                 )
                 historyRepository.append(failedSegment)
                 _uiState.value = _uiState.value.copy(

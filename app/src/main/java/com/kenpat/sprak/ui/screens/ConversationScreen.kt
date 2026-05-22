@@ -204,7 +204,7 @@ fun ConversationScreen(
             state.liveTranscript?.let { live ->
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Live transcript · ${live.speaker.label}", style = MaterialTheme.typography.titleMedium)
+                        Text("Live transcript · ${live.sessionMode.name.lowercase()} · ${live.speaker.label}", style = MaterialTheme.typography.titleMedium)
                         Text(live.sourceText, style = MaterialTheme.typography.bodyLarge)
                         Text(live.status.name.lowercase(), style = MaterialTheme.typography.labelSmall)
                     }
@@ -362,13 +362,14 @@ fun SegmentCard(
     val timestamp = remember(segment.timestampMillis) {
         SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(segment.timestampMillis))
     }
+    val headingLabel = segment.headingSpeakerLabel
     val heading = if (segment.spansMultipleMinutes) {
-        "${segment.speaker.label} · $timestamp — ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(segment.endedTimestampMillis))}"
+        "$headingLabel · $timestamp — ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(segment.endedTimestampMillis))}"
     } else {
-        "${segment.speaker.label} · $timestamp"
+        "$headingLabel · $timestamp"
     }
     val displaySourceText = if (showSpeakerLabelInline && segment.speaker.role != SpeakerRole.ME) {
-        "${segment.speaker.label}\n${segment.sourceText.lineSequence().joinToString("\n—\n")}"
+        "$headingLabel\n${segment.sourceText.lineSequence().joinToString("\n—\n")}".trimEnd()
     } else {
         segment.sourceText.lineSequence().joinToString("\n—\n")
     }
@@ -388,7 +389,8 @@ fun SegmentCard(
                         Text(
                             displaySourceText,
                             style = textStyle,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            softWrap = true
                         )
                         IconButton(onClick = onSpeakSource) {
                             Icon(Icons.Filled.PlayArrow, contentDescription = "Play source text")
@@ -398,7 +400,8 @@ fun SegmentCard(
                         Text(
                             displayTranslatedText,
                             style = translatedStyle,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            softWrap = true
                         )
                         IconButton(onClick = onSpeakTranslated) {
                             Icon(Icons.Filled.PlayArrow, contentDescription = "Play translated text")

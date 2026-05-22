@@ -94,4 +94,17 @@ class ConversationStateMachineTest {
         val cleared = machine.clearLiveTranscript(partial)
         assertNull(cleared.liveTranscript)
     }
+
+    @Test
+    fun liveTranscript_headingLabel_defaultsToSpeakerLabel() {
+        val next = machine.upsertLiveTranscript(
+            state = ConversationUiState(microphonePermissionGranted = true),
+            mode = SessionMode.LISTEN,
+            speaker = SpeakerPresets.speaker2,
+            sourceText = "hello",
+            status = TranscriptStatus.FINAL
+        )
+
+        assertEquals("Spkr 2", next.liveTranscript?.headingSpeakerLabel)
+    }
 }

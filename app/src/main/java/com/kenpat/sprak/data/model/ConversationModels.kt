@@ -104,7 +104,8 @@ data class TranscriptSegment(
     val status: TranscriptStatus,
     val timestampMillis: Long,
     val endedTimestampMillis: Long = timestampMillis,
-    val audioAvailable: Boolean = false
+    val audioAvailable: Boolean = false,
+    val headingSpeakerLabel: String = speaker.label
 ) {
     val spansMultipleMinutes: Boolean
         get() = (endedTimestampMillis - timestampMillis) >= 60_000L
@@ -117,7 +118,8 @@ data class LiveTranscript(
     val targetLanguage: AppLanguage,
     val sourceText: String,
     val status: TranscriptStatus,
-    val startedTimestampMillis: Long = System.currentTimeMillis()
+    val startedTimestampMillis: Long = System.currentTimeMillis(),
+    val headingSpeakerLabel: String = speaker.label
 )
 
 data class SpeakerEditorState(
