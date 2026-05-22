@@ -88,6 +88,7 @@ class ConversationViewModel(
                     languagePair = settings.languagePair,
                     availableSourceLanguages = settings.enabledLanguages,
                     availableTargetLanguages = settings.enabledLanguages,
+                    enabledLanguages = settings.enabledLanguages,
                     microphonePermissionGranted = settings.microphonePermissionGranted,
                     azureConfigReady = settings.azureConfig.isReady(),
                     activeSpeaker = activeSpeaker,

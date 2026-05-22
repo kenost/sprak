@@ -65,21 +65,23 @@ class ConversationViewModelTest {
 
     @Test
     fun startup_usesPersistedEnabledLanguagesForMainDropdowns() {
+        val bulgarian = AppLanguage.fromCode("bg")
+        val italian = AppLanguage.fromCode("it")
         val vm = ConversationViewModel(
             settingsPersistence = InMemorySettingsPersistence(
                 readySettings().copy(
-                    enabledLanguages = listOf(AppLanguage.fromCode("bg"), AppLanguage.ENGLISH),
-                    languagePair = com.kenpat.sprak.data.model.LanguagePair(AppLanguage.fromCode("bg"), AppLanguage.ENGLISH)
+                    enabledLanguages = listOf(bulgarian, italian),
+                    languagePair = com.kenpat.sprak.data.model.LanguagePair(bulgarian, italian)
                 )
             )
         )
         dispatcher.scheduler.advanceUntilIdle()
 
-        val bulgarian = AppLanguage.fromCode("bg")
-        assertEquals(listOf(bulgarian, AppLanguage.ENGLISH), vm.uiState.value.availableSourceLanguages)
-        assertEquals(listOf(bulgarian, AppLanguage.ENGLISH), vm.uiState.value.availableTargetLanguages)
+        assertEquals(listOf(bulgarian, italian), vm.uiState.value.availableSourceLanguages)
+        assertEquals(listOf(bulgarian, italian), vm.uiState.value.availableTargetLanguages)
         assertEquals(bulgarian, vm.uiState.value.languagePair.source)
-        assertEquals(AppLanguage.ENGLISH, vm.uiState.value.languagePair.target)
+        assertEquals(italian, vm.uiState.value.languagePair.target)
+        assertEquals(listOf(bulgarian, italian), vm.uiState.value.enabledLanguages)
     }
 
     @Test
